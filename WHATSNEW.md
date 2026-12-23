@@ -4,6 +4,12 @@
 
 # English
 
+## [v0.2.0] - 2026-12-24
+
+### Added
+- Read-only USB HID 1.11 Report Descriptor reader and parser (`--descriptors`) extracting Report IDs, Input/Output/Feature payload lengths, and raw hex dumps.
+- `--vendor-only` filter flag on `k87-rgb inspect` to focus on vendor-defined channels (`UsagePage >= 0xFF00`).
+
 ## [v0.1.0] - 2026-12-24
 
 ### Added
@@ -13,6 +19,12 @@
 ---
 
 # Italiano
+
+## [v0.2.0] - 2026-12-24
+
+### Novità
+- Lettore e parser USB HID 1.11 Report Descriptor in sola lettura (`--descriptors`) per estrarre Report ID, dimensioni Input/Output/Feature e dump esadecimale grezzo.
+- Flag `--vendor-only` su `k87-rgb inspect` per filtrare i soli canali vendor-defined (`UsagePage >= 0xFF00`).
 
 ## [v0.1.0] - 2026-12-24
 

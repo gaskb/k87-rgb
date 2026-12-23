@@ -7,9 +7,16 @@ import json
 import logging
 import sys
 from collections.abc import Sequence
+from typing import Any
 
 from k87_rgb import __version__
-from k87_rgb.devices import K87_PROFILE, parse_hex_id
+from k87_rgb.devices import HidEndpointInfo, K87_PROFILE, parse_hex_id
+from k87_rgb.hid_descriptor import (
+    DescriptorReaderFn,
+    HidDescriptorSummary,
+    format_descriptor_summary,
+    read_report_descriptor,
+)
 from k87_rgb.hid_inspector import (
     EnumeratorFn,
     HidInspectionError,
@@ -53,6 +60,16 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"USB Product ID in hex (default: {K87_PROFILE.product_id:04X}).",
     )
     inspect_cmd.add_argument(
+        "--vendor-only",
+        action="store_true",
+        help="Show only vendor-defined HID endpoints (UsagePage >= 0xFF00).",
+    )
+    inspect_cmd.add_argument(
+        "--descriptors",
+        action="store_true",
+        help="Read and parse HID Report Descriptors (read-only).",
+    )
+    inspect_cmd.add_argument(
         "--json",
         dest="as_json",
         action="store_true",
@@ -61,9 +78,47 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _collect_descriptors(
+    endpoints: list[HidEndpointInfo],
+    descriptor_reader: DescriptorReaderFn | None,
+) -> dict[str, HidDescriptorSummary | str]:
+    results: dict[str, HidDescriptorSummary | str] = {}
+    for ep in endpoints:
+        try:
+            results[ep.path] = read_report_descriptor(ep.path, reader=descriptor_reader)
+        except HidInspectionError as exc:
+            results[ep.path] = str(exc)
+    return results
+
+
+def _format_with_descriptors(
+    endpoints: list[HidEndpointInfo],
+    vid: int,
+    pid: int,
+    descriptors: dict[str, HidDescriptorSummary | str],
+) -> str:
+    base = format_inspection_report(endpoints, vid, pid)
+    if not endpoints or not descriptors:
+        return base
+
+    enriched_lines: list[str] = []
+    for line in base.splitlines():
+        enriched_lines.append(line)
+        stripped = line.strip()
+        if stripped.startswith("Path    : "):
+            path = stripped.removeprefix("Path    : ")
+            desc = descriptors.get(path)
+            if isinstance(desc, HidDescriptorSummary):
+                enriched_lines.append(format_descriptor_summary(desc))
+            elif isinstance(desc, str):
+                enriched_lines.append(f"      Descriptor Error: {desc}")
+    return "\n".join(enriched_lines)
+
+
 def main(
     argv: Sequence[str] | None = None,
     enumerator: EnumeratorFn | None = None,
+    descriptor_reader: DescriptorReaderFn | None = None,
 ) -> int:
     """CLI entry point returning a process exit code."""
     parser = build_parser()
@@ -88,17 +143,35 @@ def main(
             print(f"Error: {exc}", file=sys.stderr)
             return 1
 
+        if args.vendor_only:
+            endpoints = [ep for ep in endpoints if ep.is_vendor_defined]
+
+        descriptors: dict[str, HidDescriptorSummary | str] = {}
+        if args.descriptors and endpoints:
+            descriptors = _collect_descriptors(endpoints, descriptor_reader)
+
         if args.as_json:
+            serialized_endpoints: list[dict[str, Any]] = []
+            for ep in endpoints:
+                item = ep.to_dict()
+                if args.descriptors:
+                    desc = descriptors.get(ep.path)
+                    if isinstance(desc, HidDescriptorSummary):
+                        item["descriptor"] = desc.to_dict()
+                    elif isinstance(desc, str):
+                        item["descriptor_error"] = desc
+                serialized_endpoints.append(item)
+
             payload = {
                 "vendor_id": f"0x{vid:04X}",
                 "product_id": f"0x{pid:04X}",
                 "count": len(endpoints),
                 "vendor_defined_count": sum(1 for ep in endpoints if ep.is_vendor_defined),
-                "endpoints": [ep.to_dict() for ep in endpoints],
+                "endpoints": serialized_endpoints,
             }
             print(json.dumps(payload, indent=2))
         else:
-            print(format_inspection_report(endpoints, vid, pid))
+            print(_format_with_descriptors(endpoints, vid, pid, descriptors))
         return 0
 
     return 2

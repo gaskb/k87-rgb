@@ -52,3 +52,32 @@ def test_cli_inspect_backend_error_returns_1(capsys: pytest.CaptureFixture[str])
     exit_code = main(["inspect"], enumerator=broken)
     assert exit_code == 1
     assert "hidapi missing" in capsys.readouterr().err
+
+
+def test_cli_inspect_descriptors_json_output(capsys: pytest.CaptureFixture[str]) -> None:
+    sample_desc = bytes([0x06, 0x1C, 0xFF, 0x85, 0x04, 0x75, 0x08, 0x95, 0x3F, 0x91, 0x02])
+    exit_code = main(
+        ["inspect", "--vendor-only", "--descriptors", "--json"],
+        enumerator=_mock_enumerator,
+        descriptor_reader=lambda _p: sample_desc,
+    )
+    assert exit_code == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["count"] == 1
+    rep = data["endpoints"][0]["descriptor"]["reports"][0]
+    assert rep["direction"] == "output"
+    assert rep["report_id_hex"] == "0x04"
+    assert rep["total_bytes"] == 64
+
+
+def test_cli_inspect_descriptors_handles_endpoint_error(capsys: pytest.CaptureFixture[str]) -> None:
+    def denied(_path: str) -> bytes:
+        raise HidInspectionError("permission denied")
+
+    exit_code = main(
+        ["inspect", "--vendor-only", "--descriptors"],
+        enumerator=_mock_enumerator,
+        descriptor_reader=denied,
+    )
+    assert exit_code == 0
+    assert "Descriptor Error: permission denied" in capsys.readouterr().out
