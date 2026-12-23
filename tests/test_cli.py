@@ -1,0 +1,54 @@
+"""Unit tests for the k87-rgb CLI."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from k87_rgb.cli import main
+from k87_rgb.hid_inspector import HidInspectionError
+
+
+def _mock_enumerator(_vid: int, _pid: int) -> list[dict[str, object]]:
+    return [
+        {
+            "vendor_id": 0x320F,
+            "product_id": 0x50C3,
+            "interface_number": 1,
+            "usage_page": 0xFF1C,
+            "usage": 0x0092,
+            "path": b"\\\\?\\HID#VID_320F&PID_50C3&MI_01#mock",
+            "manufacturer_string": "EVision",
+            "product_string": "Wireless Gaming Keyboard",
+            "serial_number": "",
+            "release_number": 0x0100,
+        }
+    ]
+
+
+def test_cli_inspect_json_output(capsys: pytest.CaptureFixture[str]) -> None:
+    exit_code = main(["inspect", "--json"], enumerator=_mock_enumerator)
+    assert exit_code == 0
+    captured = capsys.readouterr()
+    data = json.loads(captured.out)
+    assert data["vendor_id"] == "0x320F"
+    assert data["product_id"] == "0x50C3"
+    assert data["count"] == 1
+    assert data["vendor_defined_count"] == 1
+    assert data["endpoints"][0]["usage_page_hex"] == "0xFF1C"
+
+
+def test_cli_inspect_invalid_hex_returns_2(capsys: pytest.CaptureFixture[str]) -> None:
+    exit_code = main(["inspect", "--vid", "NOTHEX"], enumerator=_mock_enumerator)
+    assert exit_code == 2
+    assert "Invalid hexadecimal VID" in capsys.readouterr().err
+
+
+def test_cli_inspect_backend_error_returns_1(capsys: pytest.CaptureFixture[str]) -> None:
+    def broken(_vid: int, _pid: int) -> list[dict[str, object]]:
+        raise HidInspectionError("hidapi missing")
+
+    exit_code = main(["inspect"], enumerator=broken)
+    assert exit_code == 1
+    assert "hidapi missing" in capsys.readouterr().err

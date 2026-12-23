@@ -1,0 +1,75 @@
+"""Hardware profiles and HID endpoint domain models."""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from typing import Any
+
+VENDOR_USAGE_PAGE_MIN = 0xFF00
+
+
+@dataclass(frozen=True, slots=True)
+class DeviceProfile:
+    """Static metadata describing a supported keyboard model."""
+
+    name: str
+    vendor_id: int
+    product_id: int
+    controller: str
+    key_count: int
+
+
+K87_PROFILE = DeviceProfile(
+    name="Ziyoulang K87 RGB Tri-Mode",
+    vendor_id=0x320F,
+    product_id=0x50C3,
+    controller="EVision / Sonix",
+    key_count=87,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class HidEndpointInfo:
+    """Normalized, read-only metadata for a single HID interface endpoint."""
+
+    vendor_id: int
+    product_id: int
+    interface_number: int
+    usage_page: int
+    usage: int
+    path: str
+    manufacturer: str
+    product: str
+    serial_number: str
+    release_number: int
+
+    @property
+    def is_vendor_defined(self) -> bool:
+        """Return True when the HID usage page is in the vendor-defined range."""
+        return self.usage_page >= VENDOR_USAGE_PAGE_MIN
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize endpoint info with both numeric and hex representations."""
+        raw = asdict(self)
+        raw["vendor_id_hex"] = f"0x{self.vendor_id:04X}"
+        raw["product_id_hex"] = f"0x{self.product_id:04X}"
+        raw["usage_page_hex"] = f"0x{self.usage_page:04X}"
+        raw["usage_hex"] = f"0x{self.usage:04X}"
+        raw["is_vendor_defined"] = self.is_vendor_defined
+        return raw
+
+
+def parse_hex_id(value: str, label: str = "ID") -> int:
+    """Validate and parse a 16-bit USB hex identifier (e.g. '320F' or '0x320F')."""
+    cleaned = value.strip()
+    if cleaned.lower().startswith("0x"):
+        cleaned = cleaned[2:]
+    if not cleaned:
+        raise ValueError(f"{label} cannot be empty.")
+    try:
+        parsed = int(cleaned, 16)
+    except ValueError as exc:
+        raise ValueError(f"Invalid hexadecimal {label}: {value!r}") from exc
+    if not (0x0000 <= parsed <= 0xFFFF):
+        raise ValueError(f"{label} out of 16-bit range (0x0000-0xFFFF): {value!r}")
+    return parsed

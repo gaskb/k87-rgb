@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "k87-rgb"
+version = "0.1.0"
+description = "Windows RGB lighting controller and HID inspector for Ziyoulang K87 RGB Tri-Mode (EVision/Sonix 320F:50C3)"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+authors = [
+  { name = "Gas", email = "3176633+gaskb@users.noreply.github.com" },
+]
+dependencies = [
+  "hidapi>=0.14.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+]
+
+[project.scripts]
+k87-rgb = "k87_rgb.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
