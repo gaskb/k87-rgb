@@ -4,6 +4,12 @@
 
 # English
 
+## [v0.4.0] - 2026-12-24
+
+### Added
+- EVision V2 RGB controller (`src/k87_rgb/rgb_controller.py`) supporting RAM-only direct per-key RGB (`CMD 0x12` / `CMD 0x13`), persistent hardware modes (`CMD 0x06`), and onboard custom per-key colorsets (`CMD 0x0B`).
+- CLI commands `k87-rgb set-color`, `k87-rgb set-key`, and `k87-rgb reset-direct` with chunked 56-byte EVision transport and unit tests.
+
 ## [v0.3.0] - 2026-12-24
 
 ### Added
@@ -25,6 +31,12 @@
 ---
 
 # Italiano
+
+## [v0.4.0] - 2026-12-24
+
+### Novità
+- Controller RGB EVision V2 (`src/k87_rgb/rgb_controller.py`) con supporto per modalità diretta per-key in RAM (`CMD 0x12` / `CMD 0x13`), modalità hardware persistenti (`CMD 0x06`) e colorset custom su memoria della tastiera (`CMD 0x0B`).
+- Comandi CLI `k87-rgb set-color`, `k87-rgb set-key` e `k87-rgb reset-direct` con trasporto a blocchi da 56 byte e test unitari.
 
 ## [v0.3.0] - 2026-12-24
 

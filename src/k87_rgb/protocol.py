@@ -270,6 +270,45 @@ class EVisionClient:
             f"Did not receive a Report ID 0x{EVISION_REPORT_ID:02X} response for cmd=0x{cmd:02X}."
         )
 
+    def read_chunked(self, cmd: int, offset: int, size: int) -> bytes:
+        """Read an arbitrary-length payload in 56-byte EVision packets."""
+        if size < 0:
+            raise ValueError(f"Read size must be non-negative, got {size}.")
+        result = bytearray()
+        remaining = size
+        cursor = offset
+        while remaining > 0:
+            chunk_size = min(remaining, EVISION_MAX_PAYLOAD)
+            resp = self.query(cmd=cmd, offset=cursor, size=chunk_size)
+            if not resp.ok:
+                raise EVisionProtocolError(
+                    f"Read failed at cmd=0x{cmd:02X} offset=0x{cursor:04X} (status={resp.status})."
+                )
+            if not resp.payload:
+                raise EVisionProtocolError(
+                    f"Empty response payload at cmd=0x{cmd:02X} offset=0x{cursor:04X}."
+                )
+            result.extend(resp.payload[:remaining])
+            step = min(len(resp.payload), remaining)
+            cursor += step
+            remaining -= step
+        return bytes(result)
+
+    def write_chunked(self, cmd: int, offset: int, data: bytes) -> None:
+        """Write an arbitrary-length payload in 56-byte EVision packets."""
+        cursor = offset
+        pos = 0
+        total = len(data)
+        while pos < total:
+            chunk = data[pos : pos + EVISION_MAX_PAYLOAD]
+            resp = self.query(cmd=cmd, offset=cursor, data=chunk)
+            if not resp.ok:
+                raise EVisionProtocolError(
+                    f"Write failed at cmd=0x{cmd:02X} offset=0x{cursor:04X} (status={resp.status})."
+                )
+            cursor += len(chunk)
+            pos += len(chunk)
+
     def probe_readonly(self) -> ProbeResult:
         """Perform a strictly read-only EVision probe (CMD 0x03 & CMD 0x05)."""
         notes: list[str] = []

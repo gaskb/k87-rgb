@@ -32,8 +32,35 @@ from k87_rgb.protocol import (
     find_vendor_endpoint_path,
     format_probe_result,
 )
+from k87_rgb.rgb_controller import (
+    BLACK,
+    EVisionMode,
+    EVisionRGBController,
+    MAX_BRIGHTNESS,
+    RGBColor,
+)
 
 TransportFactoryFn = Callable[[str], HidTransport]
+
+
+def _add_device_args(subparser: argparse.ArgumentParser, with_timeout: bool = True) -> None:
+    subparser.add_argument(
+        "--vid",
+        default=f"{K87_PROFILE.vendor_id:04X}",
+        help=f"USB Vendor ID in hex (default: {K87_PROFILE.vendor_id:04X}).",
+    )
+    subparser.add_argument(
+        "--pid",
+        default=f"{K87_PROFILE.product_id:04X}",
+        help=f"USB Product ID in hex (default: {K87_PROFILE.product_id:04X}).",
+    )
+    if with_timeout:
+        subparser.add_argument(
+            "--timeout-ms",
+            type=int,
+            default=DEFAULT_READ_TIMEOUT_MS,
+            help=f"HID read timeout in milliseconds (default: {DEFAULT_READ_TIMEOUT_MS}).",
+        )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -42,17 +69,8 @@ def build_parser() -> argparse.ArgumentParser:
         prog="k87-rgb",
         description="Windows RGB lighting controller and HID inspector for Ziyoulang K87.",
     )
-    parser.add_argument(
-        "--version",
-        action="version",
-        version=f"%(prog)s {__version__}",
-    )
-    parser.add_argument(
-        "-v",
-        "--verbose",
-        action="store_true",
-        help="Enable diagnostic logging to stderr.",
-    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    parser.add_argument("-v", "--verbose", action="store_true", help="Enable diagnostic logging.")
 
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -60,16 +78,7 @@ def build_parser() -> argparse.ArgumentParser:
         "inspect",
         help="Read-only inspection of exposed HID interfaces (no writes sent).",
     )
-    inspect_cmd.add_argument(
-        "--vid",
-        default=f"{K87_PROFILE.vendor_id:04X}",
-        help=f"USB Vendor ID in hex (default: {K87_PROFILE.vendor_id:04X}).",
-    )
-    inspect_cmd.add_argument(
-        "--pid",
-        default=f"{K87_PROFILE.product_id:04X}",
-        help=f"USB Product ID in hex (default: {K87_PROFILE.product_id:04X}).",
-    )
+    _add_device_args(inspect_cmd, with_timeout=False)
     inspect_cmd.add_argument(
         "--vendor-only",
         action="store_true",
@@ -80,40 +89,68 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Read and parse HID Report Descriptors (read-only).",
     )
-    inspect_cmd.add_argument(
-        "--json",
-        dest="as_json",
-        action="store_true",
-        help="Output endpoint details as JSON.",
-    )
+    inspect_cmd.add_argument("--json", dest="as_json", action="store_true", help="JSON output.")
 
     probe_cmd = subparsers.add_parser(
         "probe",
         help="Read-only EVision protocol handshake (CMD 0x03 & CMD 0x05, no flash writes).",
     )
-    probe_cmd.add_argument(
-        "--vid",
-        default=f"{K87_PROFILE.vendor_id:04X}",
-        help=f"USB Vendor ID in hex (default: {K87_PROFILE.vendor_id:04X}).",
+    _add_device_args(probe_cmd)
+    probe_cmd.add_argument("--json", dest="as_json", action="store_true", help="JSON output.")
+
+    set_color_cmd = subparsers.add_parser(
+        "set-color",
+        help="Set all keys to a solid RGB color (RAM direct mode by default).",
     )
-    probe_cmd.add_argument(
-        "--pid",
-        default=f"{K87_PROFILE.product_id:04X}",
-        help=f"USB Product ID in hex (default: {K87_PROFILE.product_id:04X}).",
-    )
-    probe_cmd.add_argument(
-        "--timeout-ms",
-        type=int,
-        default=DEFAULT_READ_TIMEOUT_MS,
-        help=f"HID read timeout in milliseconds (default: {DEFAULT_READ_TIMEOUT_MS}).",
-    )
-    probe_cmd.add_argument(
-        "--json",
-        dest="as_json",
+    set_color_cmd.add_argument("color", help="Hex RGB color (e.g. #00A8FF or 00A8FF).")
+    set_color_cmd.add_argument(
+        "--persist",
         action="store_true",
-        help="Output probe result as JSON.",
+        help="Persist color into hardware Static mode (CMD 0x06) instead of RAM direct mode.",
     )
+    set_color_cmd.add_argument(
+        "--brightness",
+        type=int,
+        default=MAX_BRIGHTNESS,
+        help=f"Hardware brightness 0..{MAX_BRIGHTNESS} when --persist is used.",
+    )
+    _add_device_args(set_color_cmd)
+
+    set_key_cmd = subparsers.add_parser(
+        "set-key",
+        help="Light a single LED matrix index (0..127) in RAM direct mode.",
+    )
+    set_key_cmd.add_argument("index", type=int, help="Firmware LED matrix index (0..127).")
+    set_key_cmd.add_argument("color", help="Hex RGB color (e.g. #FF0000).")
+    set_key_cmd.add_argument(
+        "--clear",
+        action="store_true",
+        help="Turn off all other LEDs while lighting the target index (ideal for mapping keys).",
+    )
+    _add_device_args(set_key_cmd)
+
+    reset_cmd = subparsers.add_parser(
+        "reset-direct",
+        help="Exit RAM direct RGB mode (CMD 0x13) and restore onboard lighting.",
+    )
+    _add_device_args(reset_cmd)
     return parser
+
+
+def _resolve_vendor_path(
+    vid: int,
+    pid: int,
+    enumerator: EnumeratorFn | None,
+) -> str:
+    if enumerator is not None:
+        endpoints = enumerate_endpoints(vid, pid, enumerator=enumerator)
+        vendor_eps = [ep for ep in endpoints if ep.is_vendor_defined]
+        if not vendor_eps:
+            raise EVisionProtocolError(
+                f"No vendor-defined HID endpoint found for {vid:04X}:{pid:04X}."
+            )
+        return vendor_eps[0].path
+    return find_vendor_endpoint_path(vid, pid)
 
 
 def _collect_descriptors(
@@ -155,22 +192,12 @@ def _format_with_descriptors(
 
 def _handle_inspect(
     args: argparse.Namespace,
+    vid: int,
+    pid: int,
     enumerator: EnumeratorFn | None,
     descriptor_reader: DescriptorReaderFn | None,
 ) -> int:
-    try:
-        vid = parse_hex_id(args.vid, label="VID")
-        pid = parse_hex_id(args.pid, label="PID")
-    except ValueError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 2
-
-    try:
-        endpoints = enumerate_endpoints(vid, pid, enumerator=enumerator)
-    except HidInspectionError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 1
-
+    endpoints = enumerate_endpoints(vid, pid, enumerator=enumerator)
     if args.vendor_only:
         endpoints = [ep for ep in endpoints if ep.is_vendor_defined]
 
@@ -179,7 +206,7 @@ def _handle_inspect(
         descriptors = _collect_descriptors(endpoints, descriptor_reader)
 
     if args.as_json:
-        serialized_endpoints: list[dict[str, Any]] = []
+        serialized: list[dict[str, Any]] = []
         for ep in endpoints:
             item = ep.to_dict()
             if args.descriptors:
@@ -188,59 +215,72 @@ def _handle_inspect(
                     item["descriptor"] = desc.to_dict()
                 elif isinstance(desc, str):
                     item["descriptor_error"] = desc
-            serialized_endpoints.append(item)
-
-        payload = {
-            "vendor_id": f"0x{vid:04X}",
-            "product_id": f"0x{pid:04X}",
-            "count": len(endpoints),
-            "vendor_defined_count": sum(1 for ep in endpoints if ep.is_vendor_defined),
-            "endpoints": serialized_endpoints,
-        }
-        print(json.dumps(payload, indent=2))
+            serialized.append(item)
+        print(
+            json.dumps(
+                {
+                    "vendor_id": f"0x{vid:04X}",
+                    "product_id": f"0x{pid:04X}",
+                    "count": len(endpoints),
+                    "vendor_defined_count": sum(1 for ep in endpoints if ep.is_vendor_defined),
+                    "endpoints": serialized,
+                },
+                indent=2,
+            )
+        )
     else:
         print(_format_with_descriptors(endpoints, vid, pid, descriptors))
     return 0
 
 
-def _handle_probe(
+def _handle_evision_command(
     args: argparse.Namespace,
+    vid: int,
+    pid: int,
     enumerator: EnumeratorFn | None,
     transport_factory: TransportFactoryFn | None,
 ) -> int:
-    try:
-        vid = parse_hex_id(args.vid, label="VID")
-        pid = parse_hex_id(args.pid, label="PID")
-    except ValueError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 2
+    path = _resolve_vendor_path(vid, pid, enumerator)
+    factory = transport_factory or HidapiTransport
 
-    try:
-        if enumerator is not None:
-            endpoints = enumerate_endpoints(vid, pid, enumerator=enumerator)
-            vendor_eps = [ep for ep in endpoints if ep.is_vendor_defined]
-            if not vendor_eps:
-                raise EVisionProtocolError(
-                    f"No vendor-defined HID endpoint found for {vid:04X}:{pid:04X}."
-                )
-            path = vendor_eps[0].path
-        else:
-            path = find_vendor_endpoint_path(vid, pid)
-
-        factory = transport_factory or HidapiTransport
-        with EVisionClient(
-            factory(path), endpoint_path=path, timeout_ms=args.timeout_ms
-        ) as client:
+    with EVisionClient(factory(path), endpoint_path=path, timeout_ms=args.timeout_ms) as client:
+        if args.command == "probe":
             result = client.probe_readonly()
-    except (EVisionProtocolError, HidInspectionError) as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 1
+            if args.as_json:
+                print(json.dumps(result.to_dict(), indent=2))
+            else:
+                print(format_probe_result(result))
+            return 0
 
-    if args.as_json:
-        print(json.dumps(result.to_dict(), indent=2))
-    else:
-        print(format_probe_result(result))
-    return 0
+        controller = EVisionRGBController(client)
+        if args.command == "set-color":
+            color = RGBColor.from_hex(args.color)
+            if args.persist:
+                controller.set_hardware_mode(
+                    EVisionMode.STATIC, color=color, brightness=args.brightness
+                )
+                print(f"Persisted hardware Static mode: {color.to_hex()} (brightness={args.brightness}).")
+            else:
+                slots = controller.set_direct_all(color)
+                print(f"Applied direct RAM color {color.to_hex()} across {slots} LED slots.")
+            return 0
+
+        if args.command == "set-key":
+            color = RGBColor.from_hex(args.color)
+            if args.clear:
+                slots = controller.set_direct_leds({args.index: color}, background=BLACK)
+                print(f"Lit LED index #{args.index} with {color.to_hex()} (cleared {slots - 1} others).")
+            else:
+                controller.set_direct_single(args.index, color)
+                print(f"Lit LED index #{args.index} with {color.to_hex()} in RAM.")
+            return 0
+
+        if args.command == "reset-direct":
+            controller.end_direct()
+            print("Exited direct RAM RGB mode; onboard keyboard lighting restored.")
+            return 0
+
+    return 2
 
 
 def main(
@@ -258,11 +298,23 @@ def main(
         format="%(levelname)s %(name)s: %(message)s",
     )
 
-    if args.command == "inspect":
-        return _handle_inspect(args, enumerator, descriptor_reader)
-    if args.command == "probe":
-        return _handle_probe(args, enumerator, transport_factory)
-    return 2
+    try:
+        vid = parse_hex_id(args.vid, label="VID")
+        pid = parse_hex_id(args.pid, label="PID")
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+
+    try:
+        if args.command == "inspect":
+            return _handle_inspect(args, vid, pid, enumerator, descriptor_reader)
+        return _handle_evision_command(args, vid, pid, enumerator, transport_factory)
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+    except (EVisionProtocolError, HidInspectionError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":  # pragma: no cover
