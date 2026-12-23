@@ -4,6 +4,12 @@
 
 # English
 
+## [v0.3.0] - 2026-12-24
+
+### Added
+- EVision 64-byte HID protocol layer (`src/k87_rgb/protocol.py`) with packet framing, 16-bit checksum calculation, response parsing, and timeout-protected HID transport.
+- Read-only `k87-rgb probe` CLI command sending `CMD 0x03` (`READ_CAPABILITIES`) and `CMD 0x05` (`READ_CONFIG`) to identify EVision V2 vs V1 firmware safely.
+
 ## [v0.2.0] - 2026-12-24
 
 ### Added
@@ -19,6 +25,12 @@
 ---
 
 # Italiano
+
+## [v0.3.0] - 2026-12-24
+
+### Novità
+- Layer di protocollo HID EVision a 64 byte (`src/k87_rgb/protocol.py`) con framing dei pacchetti, calcolo checksum a 16 bit, parsing delle risposte e trasporto HID con timeout.
+- Comando CLI in sola lettura `k87-rgb probe` (`CMD 0x03` `READ_CAPABILITIES` e `CMD 0x05` `READ_CONFIG`) per identificare in sicurezza firmware EVision V2 vs V1.
 
 ## [v0.2.0] - 2026-12-24
 

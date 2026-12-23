@@ -9,7 +9,7 @@
 Open-source Windows software to inspect and configure RGB key lighting on the **Ziyoulang K87 RGB Tri-Mode** mechanical keyboard (equivalent to Mambasnake x Ziyoulang K87 / Free Wolf K87 RGB), built around the EVision / Sonix USB controller (`VID 0x320F`, `PID 0x50C3`).
 
 > [!NOTE]
-> Currently in early development (`v0.2.0`): includes a **safe, read-only HID interface and Report Descriptor inspector** to enumerate all exposed HID endpoints, usage pages, usages, Report IDs, and report byte lengths without sending any write or firmware-modifying commands.
+> Currently in early development (`v0.3.0`): includes a **safe, read-only HID interface & Report Descriptor inspector** plus a **read-only EVision protocol probe** (`CMD 0x03` / `CMD 0x05`) with zero flash writes.
 
 ### Target Hardware
 
@@ -30,6 +30,9 @@ k87-rgb inspect
 
 # Read-only HID Report Descriptor inspection on vendor-defined channel(s)
 k87-rgb inspect --vendor-only --descriptors
+
+# Read-only EVision protocol handshake probe (no flash writes)
+k87-rgb probe
 ```
 
 ### Development & Tests
@@ -55,7 +58,7 @@ If you find this project useful, feel free to support its development on [Ko-fi]
 Software open-source per PC Windows dedicato all'ispezione e configurazione dell'illuminazione RGB dei tasti della tastiera meccanica **Ziyoulang K87 RGB Tri-Mode** (equivalente a Mambasnake x Ziyoulang K87 / Free Wolf K87 RGB), basata su controller USB EVision / Sonix (`VID 0x320F`, `PID 0x50C3`).
 
 > [!NOTE]
-> Attualmente nella fase iniziale di sviluppo (`v0.2.0`): include un **ispettore HID e Report Descriptor sicuro in sola lettura** per elencare tutti gli endpoint HID esposti, usage page, usage, Report ID e dimensioni dei report senza inviare alcun comando di scrittura o modifica firmware.
+> Attualmente nella fase iniziale di sviluppo (`v0.3.0`): include un **ispettore HID & Report Descriptor sicuro in sola lettura** e un **probe del protocollo EVision in sola lettura** (`CMD 0x03` / `CMD 0x05`) senza alcuna scrittura sulla flash.
 
 ### Hardware Supportato
 
@@ -76,6 +79,9 @@ k87-rgb inspect
 
 # Ispezione Report Descriptor in sola lettura sui canali vendor-defined
 k87-rgb inspect --vendor-only --descriptors
+
+# Handshake EVision in sola lettura (nessuna scrittura su flash)
+k87-rgb probe
 ```
 
 ### Sviluppo e Test
