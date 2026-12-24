@@ -247,24 +247,34 @@ class EVisionClient:
                 f"HID write failed for cmd=0x{cmd:02X} (returned {written})."
             )
 
-        # Drain unrelated input reports up to 5 attempts before timing out.
-        for _ in range(5):
+        # Drain unrelated or stale input reports up to 16 attempts before timing out.
+        for _ in range(16):
             raw = self._transport.read(EVISION_PACKET_SIZE, self._timeout_ms)
             if not raw:
                 raise EVisionProtocolError(
                     f"Timed out ({self._timeout_ms} ms) waiting for response to cmd=0x{cmd:02X}."
                 )
-            if raw[0] == EVISION_REPORT_ID:
-                resp = parse_response(raw)
-                logger.info(
-                    "RX cmd=0x%02X offset=0x%04X size=%d status=%d payload=%s",
+            if raw[0] != EVISION_REPORT_ID:
+                continue
+            resp = parse_response(raw)
+            if resp.cmd != cmd or resp.offset != offset:
+                logger.debug(
+                    "Skipping stale HID reply cmd=0x%02X offset=0x%04X (expected 0x%02X/0x%04X).",
                     resp.cmd,
                     resp.offset,
-                    resp.size,
-                    resp.status,
-                    " ".join(f"{b:02X}" for b in resp.payload[:16]),
+                    cmd,
+                    offset,
                 )
-                return resp
+                continue
+            logger.info(
+                "RX cmd=0x%02X offset=0x%04X size=%d status=%d payload=%s",
+                resp.cmd,
+                resp.offset,
+                resp.size,
+                resp.status,
+                " ".join(f"{b:02X}" for b in resp.payload[:16]),
+            )
+            return resp
 
         raise EVisionProtocolError(
             f"Did not receive a Report ID 0x{EVISION_REPORT_ID:02X} response for cmd=0x{cmd:02X}."

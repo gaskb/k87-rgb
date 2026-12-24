@@ -4,6 +4,11 @@
 
 # English
 
+## [v0.6.2] - 2026-12-24
+
+### Fixed
+- Match `cmd` and `offset` when reading HID responses in `EVisionClient.query()` so stale `CMD 0x12` replies in the OS HID queue can never corrupt `CMD 0x05` / `CMD 0x06` config read-modify-write operations.
+
 ## [v0.6.1] - 2026-12-24
 
 ### Fixed
@@ -56,6 +61,11 @@
 ---
 
 # Italiano
+
+## [v0.6.2] - 2026-12-24
+
+### Correzioni
+- Verifica di `cmd` e `offset` nelle risposte HID lette da `EVisionClient.query()` per scartare eventuali pacchetti residui di `CMD 0x12` in coda ed evitare corruzioni del blocco config `CMD 0x05` / `CMD 0x06`.
 
 ## [v0.6.1] - 2026-12-24
 

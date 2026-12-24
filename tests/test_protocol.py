@@ -107,6 +107,18 @@ def test_probe_readonly_handles_timeout_gracefully() -> None:
     assert any("Timed out" in note for note in result.notes)
 
 
+def test_query_skips_stale_mismatched_cmd_or_offset_replies() -> None:
+    stale_dynamic = build_packet(0x12, offset=24, data=b"\x00\xa8\xff" * 8)
+    expected_cfg = build_packet(CMD_READ_CONFIG, offset=0, data=bytes((0x00, 0x06, 0x04)))
+    transport = _FakeTransport([stale_dynamic, expected_cfg])
+    with EVisionClient(transport) as client:
+        resp = client.query(CMD_READ_CONFIG, offset=0, size=3)
+
+    assert resp.cmd == CMD_READ_CONFIG
+    assert resp.offset == 0
+    assert resp.payload[:3] == b"\x00\x06\x04"
+
+
 def test_cli_probe_json_output(capsys: pytest.CaptureFixture[str]) -> None:
     cap_reply = build_packet(
         CMD_READ_CAPABILITIES,
