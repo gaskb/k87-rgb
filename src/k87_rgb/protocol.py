@@ -294,13 +294,23 @@ class EVisionClient:
             remaining -= step
         return bytes(result)
 
-    def write_chunked(self, cmd: int, offset: int, data: bytes) -> None:
-        """Write an arbitrary-length payload in 56-byte EVision packets."""
+    def write_chunked(
+        self,
+        cmd: int,
+        offset: int,
+        data: bytes,
+        chunk_size: int = EVISION_MAX_PAYLOAD,
+    ) -> None:
+        """Write an arbitrary-length payload in EVision packets of at most chunk_size bytes."""
+        if not (1 <= chunk_size <= EVISION_MAX_PAYLOAD):
+            raise ValueError(
+                f"chunk_size must be 1..{EVISION_MAX_PAYLOAD}, got {chunk_size}."
+            )
         cursor = offset
         pos = 0
         total = len(data)
         while pos < total:
-            chunk = data[pos : pos + EVISION_MAX_PAYLOAD]
+            chunk = data[pos : pos + chunk_size]
             resp = self.query(cmd=cmd, offset=cursor, data=chunk)
             if not resp.ok:
                 raise EVisionProtocolError(

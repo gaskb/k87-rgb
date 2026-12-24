@@ -76,16 +76,17 @@ def test_rgb_color_from_hex_valid_and_invalid() -> None:
         RGBColor.from_hex("GGGGGG")
 
 
-def test_set_direct_all_sends_7_chunked_packets_for_128_slots() -> None:
+def test_set_direct_all_sends_16_chunked_packets_for_128_slots() -> None:
     transport = _EchoTransport(map_size=128)
     with EVisionClient(transport) as client:
         ctrl = EVisionRGBController(client, map_size=128)
         slots = ctrl.set_direct_all(RGBColor(0x10, 0x20, 0x30))
 
     assert slots == 128
-    # 128 * 3 = 384 bytes -> ceil(384 / 56) = 7 packets
-    assert len(transport.written) == 7
+    # 128 * 3 = 384 bytes -> 384 / 24 = 16 packets (Telink/EVision K87 24-byte LED chunk limit)
+    assert len(transport.written) == 16
     assert all(pkt[3] == CMD_V2_SEND_DYNAMIC_COLORS for pkt in transport.written)
+    assert all(pkt[4] == 24 for pkt in transport.written)
     assert transport.written[0][8:11] == b"\x10\x20\x30"
 
 

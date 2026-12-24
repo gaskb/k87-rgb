@@ -31,8 +31,7 @@ from k87_rgb.rgb_controller import (
 
 logger = logging.getLogger(__name__)
 
-KEEPALIVE_INTERVAL_SEC = 1.2
-KEEPALIVE_BLANK_OFFSET = 6 * 3  # Same blank-slot refresh strategy as OpenRGB EVisionV2
+KEEPALIVE_INTERVAL_SEC = 0.25  # Refresh full 24-byte-chunked frame before ~500ms watchdog
 
 
 class KeyboardService:
@@ -59,6 +58,8 @@ class KeyboardService:
         self._controller: EVisionRGBController | None = None
         self._map_size: int = DEFAULT_MAP_SIZE
         self._direct_active = False
+        self._direct_frame_colors: dict[int, RGBColor] = {}
+        self._direct_frame_bg: RGBColor = BLACK
         self._stop_event = threading.Event()
         self._keepalive_thread: threading.Thread | None = None
 
@@ -102,16 +103,15 @@ class KeyboardService:
     def _keepalive_loop(self) -> None:
         while not self._stop_event.wait(self._keepalive_interval):
             with self._lock:
-                if not self._direct_active or self._client is None:
+                if not self._direct_active or self._controller is None:
                     continue
                 try:
-                    self._client.query(
-                        CMD_V2_SEND_DYNAMIC_COLORS,
-                        offset=KEEPALIVE_BLANK_OFFSET,
-                        size=1,
+                    self._controller.set_direct_leds(
+                        self._direct_frame_colors,
+                        background=self._direct_frame_bg,
                     )
                 except EVisionProtocolError as exc:
-                    logger.warning("Direct RGB keep-alive failed: %s", exc)
+                    logger.warning("Direct RGB refresh failed: %s", exc)
                     self._disconnect_locked()
 
     def shutdown(self) -> None:
@@ -181,13 +181,16 @@ class KeyboardService:
         led_colors: dict[int, str],
         background_hex: str = "#000000",
     ) -> int:
-        """Send a full per-key frame in RAM (CMD 0x12) without blinking 1-byte keep-alive."""
+        """Send a full 24-byte-chunked per-key frame in RAM (CMD 0x12) with 250ms refresh."""
         bg = RGBColor.from_hex(background_hex)
         parsed = {int(idx): RGBColor.from_hex(hx) for idx, hx in led_colors.items()}
         with self._lock:
             _client, ctrl = self._ensure_connected()
             slots = ctrl.set_direct_leds(parsed, background=bg)
+            self._direct_frame_colors = parsed
+            self._direct_frame_bg = bg
             self._direct_active = True
+            self._ensure_keepalive_started()
             return slots
 
     def test_single_index(self, led_index: int, color_hex: str = "#FF3366") -> int:

@@ -4,6 +4,12 @@
 
 # English
 
+## [v0.6.0] - 2026-12-24
+
+### Fixed
+- Use 24-byte (8 RGB LEDs) packet chunking for `CMD 0x12` and `CMD 0x0B` LED uploads to match the Telink/EVision K87 firmware limit, illuminating all 87 keys across the full board.
+- Upgraded direct-mode keep-alive to a 250 ms full-frame refresh so per-key RGB stays completely steady with zero blinking.
+
 ## [v0.5.1] - 2026-12-24
 
 ### Fixed
@@ -44,6 +50,12 @@
 ---
 
 # Italiano
+
+## [v0.6.0] - 2026-12-24
+
+### Correzioni
+- Aggiornato l'invio dei pacchetti LED (`CMD 0x12` e `CMD 0x0B`) a blocchi da 24 byte (8 LED RGB per pacchetto) secondo il limite del firmware Telink/EVision della K87, illuminando tutti gli 87 tasti dell'intera tastiera.
+- Aggiornato il keep-alive della modalità diretta a un refresh del frame completo ogni 250 ms per mantenere il per-key fisso e privo di lampeggi.
 
 ## [v0.5.1] - 2026-12-24
 

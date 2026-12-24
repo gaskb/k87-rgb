@@ -21,6 +21,7 @@ from k87_rgb.protocol import (
 logger = logging.getLogger(__name__)
 
 DEFAULT_MAP_SIZE = 128
+LED_CHUNK_SIZE = 24  # Telink/EVision K87 accepts max 24 bytes (8 RGB LEDs) per LED packet
 MAX_BRIGHTNESS = 4
 MAX_SPEED = 5
 MAX_COLORSET = 9
@@ -153,10 +154,12 @@ class EVisionRGBController:
         return bytes(buf)
 
     def set_direct_all(self, color: RGBColor) -> int:
-        """Set all LED slots to one color in RAM (CMD 0x12, zero flash writes)."""
+        """Set all LED slots to one color in RAM (CMD 0x12, 24-byte chunks, zero flash writes)."""
         slots = self.resolve_map_size()
         payload = color.to_bytes() * slots
-        self._client.write_chunked(CMD_V2_SEND_DYNAMIC_COLORS, offset=0, data=payload)
+        self._client.write_chunked(
+            CMD_V2_SEND_DYNAMIC_COLORS, offset=0, data=payload, chunk_size=LED_CHUNK_SIZE
+        )
         logger.info("Applied direct RAM color %s to %d LED slots.", color.to_hex(), slots)
         return slots
 
@@ -165,10 +168,12 @@ class EVisionRGBController:
         led_colors: dict[int, RGBColor],
         background: RGBColor = BLACK,
     ) -> int:
-        """Upload a full per-key RGB frame in RAM (CMD 0x12, zero flash writes)."""
+        """Upload a full per-key RGB frame in RAM (CMD 0x12, 24-byte chunks, zero flash writes)."""
         slots = self.resolve_map_size()
         payload = self.build_matrix_buffer(led_colors, background=background, map_size=slots)
-        self._client.write_chunked(CMD_V2_SEND_DYNAMIC_COLORS, offset=0, data=payload)
+        self._client.write_chunked(
+            CMD_V2_SEND_DYNAMIC_COLORS, offset=0, data=payload, chunk_size=LED_CHUNK_SIZE
+        )
         logger.info(
             "Applied direct RAM frame (%d custom LEDs, bg=%s) across %d slots.",
             len(led_colors),
@@ -261,6 +266,7 @@ class EVisionRGBController:
                 CMD_WRITE_CUSTOM_COLORS,
                 offset=CUSTOM_COLORSET_STRIDE * colorset,
                 data=payload,
+                chunk_size=LED_CHUNK_SIZE,
             )
         finally:
             self._client.query(CMD_END_CONFIGURE)
