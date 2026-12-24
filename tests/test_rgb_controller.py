@@ -120,6 +120,12 @@ def test_set_hardware_mode_wraps_in_begin_and_end_configure() -> None:
     assert cmds[0] == CMD_BEGIN_CONFIGURE
     assert CMD_WRITE_CONFIG in cmds
     assert cmds[-1] == CMD_END_CONFIGURE
+    write_pkt = next(pkt for pkt in transport.written if pkt[3] == CMD_WRITE_CONFIG)
+    # Must write full 48-byte config starting at offset 0
+    assert (write_pkt[5] | (write_pkt[6] << 8)) == 0
+    assert write_pkt[4] == 48
+    assert write_pkt[8 + 1] == int(EVisionMode.STATIC)
+    assert write_pkt[8 + 6 : 8 + 9] == b"\x00\xff\x00"
 
 
 def test_cli_set_color_and_reset_direct(capsys: pytest.CaptureFixture[str]) -> None:

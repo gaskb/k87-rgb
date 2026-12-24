@@ -39,6 +39,7 @@ PARAM_MODE_COLOR = 0x05
 PARAM_COLOR_OFFSET = 0x08
 PARAM_LED_MODE_COLOR = 0x11
 PARAM_CURRENT_CUSTOM_MODE = 0x19
+CONFIG_TOTAL_SIZE = 48
 CONFIG_BLOCK_SIZE = 18
 
 
@@ -207,36 +208,37 @@ class EVisionRGBController:
         random_colors: bool = False,
         custom_colorset: int = 0,
     ) -> None:
-        """Persist a hardware lighting mode into the active onboard profile."""
+        """Persist a hardware lighting mode via 48-byte read-modify-write at offset 0."""
         brightness = _clamp(brightness, 0, MAX_BRIGHTNESS, "brightness")
         speed = _clamp(speed, 0, MAX_SPEED, "speed")
         custom_colorset = _clamp(custom_colorset, 0, MAX_COLORSET, "custom_colorset")
 
-        buf = bytearray(CONFIG_BLOCK_SIZE)
-        buf[PARAM_MODE] = int(mode)
-        buf[PARAM_BRIGHTNESS] = brightness
-        buf[PARAM_SPEED] = speed
-        buf[PARAM_DIRECTION] = direction & 0xFF
-        buf[PARAM_RANDOM_COLOR] = 0xFF if random_colors else 0x00
-        buf[PARAM_MODE_COLOR : PARAM_MODE_COLOR + 3] = color.to_bytes()
-        buf[PARAM_COLOR_OFFSET] = 0x00
-
         self._client.query(CMD_BEGIN_CONFIGURE)
         try:
-            profile_raw = self._client.read_chunked(CMD_READ_CONFIG, OFFSET_CURRENT_PROFILE, 1)
-            current_profile = profile_raw[0] if profile_raw else 0
+            cfg_raw = self._client.read_chunked(CMD_READ_CONFIG, 0, CONFIG_TOTAL_SIZE)
+            buf = bytearray(cfg_raw.ljust(CONFIG_TOTAL_SIZE, b"\x00")[:CONFIG_TOTAL_SIZE])
+
+            current_profile = buf[OFFSET_CURRENT_PROFILE]
             if current_profile > 2:
                 current_profile = 0
-                self._client.write_chunked(CMD_WRITE_CONFIG, OFFSET_CURRENT_PROFILE, b"\x00")
+                buf[OFFSET_CURRENT_PROFILE] = 0
 
-            base_offset = current_profile * PROFILE_STRIDE + OFFSET_FIRST_PROFILE
-            self._client.write_chunked(CMD_WRITE_CONFIG, base_offset, bytes(buf))
-            if mode == EVisionMode.CUSTOM:
-                self._client.write_chunked(
-                    CMD_WRITE_CONFIG,
-                    base_offset + PARAM_CURRENT_CUSTOM_MODE,
-                    bytes((custom_colorset,)),
-                )
+            base = current_profile * PROFILE_STRIDE + OFFSET_FIRST_PROFILE
+            if base + PARAM_MODE_COLOR + 3 > len(buf):
+                base = OFFSET_FIRST_PROFILE
+                buf[OFFSET_CURRENT_PROFILE] = 0
+
+            buf[base + PARAM_MODE] = int(mode)
+            buf[base + PARAM_BRIGHTNESS] = brightness
+            buf[base + PARAM_SPEED] = speed
+            buf[base + PARAM_DIRECTION] = direction & 0xFF
+            buf[base + PARAM_RANDOM_COLOR] = 0xFF if random_colors else 0x00
+            buf[base + PARAM_MODE_COLOR : base + PARAM_MODE_COLOR + 3] = color.to_bytes()
+            buf[base + PARAM_COLOR_OFFSET] = 0x00
+            if mode == EVisionMode.CUSTOM and (base + PARAM_CURRENT_CUSTOM_MODE) < len(buf):
+                buf[base + PARAM_CURRENT_CUSTOM_MODE] = custom_colorset
+
+            self._client.write_chunked(CMD_WRITE_CONFIG, 0, bytes(buf))
         finally:
             self._client.query(CMD_END_CONFIGURE)
 

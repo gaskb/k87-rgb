@@ -4,6 +4,12 @@
 
 # English
 
+## [v0.5.1] - 2026-12-24
+
+### Fixed
+- Use full 48-byte read-modify-write at `offset=0` for `CMD 0x06` (`WRITE_CONFIG`) so hardware lighting modes (Static, Breathing, Wave, etc.) persist reliably on Ziyoulang K87 (`320F:50C3`).
+- Disabled 1-byte `CMD 0x12` keep-alive ping that caused periodic LED blinking on Telink/EVision K87 firmware.
+
 ## [v0.5.0] - 2026-12-24
 
 ### Added
@@ -38,6 +44,12 @@
 ---
 
 # Italiano
+
+## [v0.5.1] - 2026-12-24
+
+### Correzioni
+- Aggiornato `CMD 0x06` (`WRITE_CONFIG`) per scrivere sempre il blocco completo da 48 byte in read-modify-write da `offset=0`, rendendo stabili e persistenti le modalità hardware (Static, Breathing, Wave, ecc.) sulla Ziyoulang K87 (`320F:50C3`).
+- Disabilitato il ping keep-alive da 1 byte su `CMD 0x12` che causava spegnimenti ciclici dei LED sul firmware Telink/EVision della K87.
 
 ## [v0.5.0] - 2026-12-24
 

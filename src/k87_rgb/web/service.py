@@ -181,14 +181,13 @@ class KeyboardService:
         led_colors: dict[int, str],
         background_hex: str = "#000000",
     ) -> int:
-        """Send a full per-key frame in RAM (CMD 0x12) and activate keep-alive."""
+        """Send a full per-key frame in RAM (CMD 0x12) without blinking 1-byte keep-alive."""
         bg = RGBColor.from_hex(background_hex)
         parsed = {int(idx): RGBColor.from_hex(hx) for idx, hx in led_colors.items()}
         with self._lock:
             _client, ctrl = self._ensure_connected()
             slots = ctrl.set_direct_leds(parsed, background=bg)
             self._direct_active = True
-            self._ensure_keepalive_started()
             return slots
 
     def test_single_index(self, led_index: int, color_hex: str = "#FF3366") -> int:
