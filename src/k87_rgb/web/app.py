@@ -55,12 +55,17 @@ class PresetRequest(BaseModel):
     colors: dict[str, str] = Field(default_factory=dict)
 
 
-def create_app(service: KeyboardService | None = None) -> FastAPI:
+def create_app(
+    service: KeyboardService | None = None,
+    restore_on_start: bool = False,
+) -> FastAPI:
     """Create and configure the local K87 RGB Studio FastAPI application."""
     kb_service = service or KeyboardService()
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        if restore_on_start:
+            kb_service.restore_saved_state()
         yield
         kb_service.shutdown()
 
@@ -163,6 +168,10 @@ def create_app(service: KeyboardService | None = None) -> FastAPI:
     @app.get("/api/presets")
     def api_list_presets() -> dict[str, Any]:
         return {"presets": kb_service.list_presets()}
+
+    @app.get("/api/state")
+    def api_state() -> dict[str, Any]:
+        return kb_service.get_saved_state()
 
     @app.post("/api/presets")
     def api_save_preset(req: PresetRequest) -> dict[str, Any]:

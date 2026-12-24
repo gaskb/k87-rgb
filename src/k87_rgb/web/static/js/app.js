@@ -323,6 +323,13 @@
       modeSel.appendChild(opt);
     }
 
+    const savedState = await api("/api/state");
+    if (savedState && savedState.led_colors) {
+      for (const [k, v] of Object.entries(savedState.led_colors)) {
+        state.colorsByLed[Number(k)] = v;
+      }
+    }
+
     renderAllViews();
     const presetsData = await api("/api/presets");
     renderPresets(presetsData.presets);

@@ -146,7 +146,24 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Do not automatically open the default web browser.",
     )
+    ui_cmd.add_argument(
+        "--restore",
+        action="store_true",
+        help="Restore last saved per-key RGB state automatically on startup.",
+    )
     _add_device_args(ui_cmd, with_timeout=False)
+
+    auto_cmd = subparsers.add_parser(
+        "autostart",
+        help="Manage silent Windows Startup launch for K87 RGB Studio.",
+    )
+    auto_cmd.add_argument(
+        "action",
+        choices=("enable", "disable", "status"),
+        help="Enable, disable, or inspect Windows Startup launcher.",
+    )
+    auto_cmd.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1).")
+    auto_cmd.add_argument("--port", type=int, default=8787, help="Bind port (default: 8787).")
     return parser
 
 
@@ -311,8 +328,25 @@ def _handle_ui(args: argparse.Namespace, vid: int, pid: int) -> int:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
 
     service = KeyboardService(vendor_id=vid, product_id=pid)
-    app = create_app(service=service)
+    app = create_app(service=service, restore_on_start=args.restore)
     uvicorn.run(app, host=args.host, port=args.port, log_level="info" if args.verbose else "warning")
+    return 0
+
+
+def _handle_autostart(args: argparse.Namespace) -> int:
+    from k87_rgb.autostart import disable_autostart, enable_autostart, get_autostart_status
+
+    if args.action == "enable":
+        launcher = enable_autostart(host=args.host, port=args.port)
+        print(f"Windows autostart enabled: {launcher}")
+        return 0
+    if args.action == "disable":
+        removed = disable_autostart()
+        print("Windows autostart disabled." if removed else "Windows autostart was not enabled.")
+        return 0
+    st = get_autostart_status()
+    state_label = "ENABLED" if st["enabled"] else "DISABLED"
+    print(f"Windows autostart: {state_label} ({st['launcher_path']})")
     return 0
 
 
@@ -330,6 +364,9 @@ def main(
         level=logging.INFO if args.verbose else logging.WARNING,
         format="%(levelname)s %(name)s: %(message)s",
     )
+
+    if args.command == "autostart":
+        return _handle_autostart(args)
 
     try:
         vid = parse_hex_id(args.vid, label="VID")

@@ -134,3 +134,26 @@ def test_invalid_color_returns_400(tmp_path: Path) -> None:
     with client:
         res = client.post("/api/rgb/direct", json={"led_colors": {"0": "NOTACOLOR"}})
         assert res.status_code == 400
+
+
+def test_saved_state_auto_restores_on_startup(tmp_path: Path) -> None:
+    client1, _t1 = _make_client(tmp_path)
+    with client1:
+        res = client1.post(
+            "/api/rgb/direct",
+            json={"led_colors": {"0": "#00A8FF", "34": "#FF0000"}, "background": "#000000"},
+        )
+        assert res.status_code == 200
+        state_res = client1.get("/api/state")
+        assert state_res.json()["led_colors"]["0"] == "#00A8FF"
+
+    transport2 = _MockTransport(map_size=128)
+    service2 = KeyboardService(
+        config_dir=tmp_path,
+        transport_factory=lambda _p: transport2,
+        endpoint_resolver=lambda _v, _p: "\\\\?\\HID#MOCK",
+        keepalive_interval=60.0,
+    )
+    app2 = create_app(service=service2, restore_on_start=True)
+    with TestClient(app2):
+        assert any(pkt[3] == CMD_V2_SEND_DYNAMIC_COLORS for pkt in transport2.written)

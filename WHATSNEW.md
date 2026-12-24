@@ -4,6 +4,12 @@
 
 # English
 
+## [v0.8.0] - 2026-12-24
+
+### Added
+- Automatic persistence and startup restoration (`--restore`, `GET /api/state`) of the last active per-key RGB layout in `~/.k87-rgb/state.json`.
+- Silent Windows Startup auto-start manager (`k87-rgb autostart enable|disable|status`) using `pythonw.exe` via WScript launcher with zero console popup.
+
 ## [v0.7.1] - 2026-12-24
 
 ### Fixed
@@ -71,6 +77,12 @@
 ---
 
 # Italiano
+
+## [v0.8.0] - 2026-12-24
+
+### Novità
+- Salvataggio automatico e ripristino all'avvio (`--restore`, `GET /api/state`) dell'ultimo schema RGB per-key in `~/.k87-rgb/state.json`.
+- Gestione avvio automatico silenzioso su Windows (`k87-rgb autostart enable|disable|status`) tramite `pythonw.exe` senza alcuna finestra console.
 
 ## [v0.7.1] - 2026-12-24
 

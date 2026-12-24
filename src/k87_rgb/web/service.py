@@ -71,6 +71,10 @@ class KeyboardService:
     def keymap_path(self) -> Path:
         return self._config_dir / "keymap.json"
 
+    @property
+    def state_path(self) -> Path:
+        return self._config_dir / "state.json"
+
     def _ensure_connected(self) -> tuple[EVisionClient, EVisionRGBController]:
         if self._client is not None and self._controller is not None:
             return self._client, self._controller
@@ -180,6 +184,7 @@ class KeyboardService:
         self,
         led_colors: dict[int, str],
         background_hex: str = "#000000",
+        persist_state: bool = True,
     ) -> int:
         """Send a full 24-byte-chunked per-key frame in RAM (CMD 0x12) with 250ms refresh."""
         bg = RGBColor.from_hex(background_hex)
@@ -191,11 +196,49 @@ class KeyboardService:
             self._direct_frame_bg = bg
             self._direct_active = True
             self._ensure_keepalive_started()
+            if persist_state:
+                self._save_json(
+                    self.state_path,
+                    {
+                        "mode": "direct",
+                        "background": bg.to_hex(),
+                        "led_colors": {str(k): v.to_hex() for k, v in parsed.items()},
+                    },
+                )
             return slots
+
+    def get_saved_state(self) -> dict[str, Any]:
+        """Return the last saved per-key state (if any)."""
+        return self._load_json(self.state_path, default={})
+
+    def restore_saved_state(self) -> bool:
+        """Restore the last saved per-key direct RGB frame on startup."""
+        saved = self.get_saved_state()
+        if saved.get("mode") != "direct":
+            return False
+        raw_colors = saved.get("led_colors")
+        if not isinstance(raw_colors, dict) or not raw_colors:
+            return False
+        bg = str(saved.get("background") or "#000000")
+        try:
+            self.apply_direct_frame(
+                {int(k): str(v) for k, v in raw_colors.items()},
+                background_hex=bg,
+                persist_state=False,
+            )
+            logger.info("Restored saved per-key RGB state (%d LEDs).", len(raw_colors))
+            return True
+        except (ValueError, EVisionProtocolError) as exc:
+            logger.warning("Could not restore saved RGB state on startup: %s", exc)
+            return False
 
     def test_single_index(self, led_index: int, color_hex: str = "#FF3366") -> int:
         """Highlight a single LED index (0..127) in RAM with all others off."""
-        return self.apply_direct_frame({led_index: color_hex}, background_hex="#000000")
+        return self.apply_direct_frame(
+            {led_index: color_hex},
+            background_hex="#000000",
+            persist_state=False,
+        )
 
     def save_custom_colors(
         self,
@@ -253,9 +296,10 @@ class KeyboardService:
             )
 
     def reset_direct(self) -> None:
-        """Exit RAM direct mode (CMD 0x13) and stop keep-alive."""
+        """Exit RAM direct mode (CMD 0x13), stop keep-alive, and clear saved direct state."""
         with self._lock:
             self._direct_active = False
+            self._save_json(self.state_path, {"mode": "hardware"})
             _client, ctrl = self._ensure_connected()
             ctrl.end_direct()
 
