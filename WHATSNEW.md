@@ -4,6 +4,11 @@
 
 # English
 
+## [v0.7.1] - 2026-12-24
+
+### Fixed
+- Corrected `Enter` key LED index from `60` to `61` in `K87_TKL_LAYOUT` (all 87 keys now verified).
+
 ## [v0.7.0] - 2026-12-24
 
 ### Added
@@ -66,6 +71,11 @@
 ---
 
 # Italiano
+
+## [v0.7.1] - 2026-12-24
+
+### Correzioni
+- Corretto l'indice LED del tasto `Enter` da `60` a `61` in `K87_TKL_LAYOUT` (tutti gli 87 tasti verificati).
 
 ## [v0.7.0] - 2026-12-24
 

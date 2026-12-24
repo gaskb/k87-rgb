@@ -108,7 +108,7 @@ def _build_default_k87_layout() -> tuple[KeyDef, ...]:
         ("L", "L", 9.75, 1.0, 57, "alpha"),
         ("SEMICOLON", "ò", 10.75, 1.0, 58, "alpha"),
         ("QUOTE", "à", 11.75, 1.0, 59, "alpha"),
-        ("ENTER", "Enter", 12.75, 2.25, 60, "mod"),
+        ("ENTER", "Enter", 12.75, 2.25, 61, "mod"),
     ]
     for kid, lbl, x, w, led, grp in row3:
         keys.append(KeyDef(kid, lbl, 3, x, w, led, grp))
