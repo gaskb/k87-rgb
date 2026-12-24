@@ -1,0 +1,136 @@
+"""Unit and integration tests for the K87 RGB Studio FastAPI web backend."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from k87_rgb.layout import K87_TKL_LAYOUT
+from k87_rgb.protocol import (
+    CMD_READ_CAPABILITIES,
+    CMD_READ_CONFIG,
+    CMD_V2_END_DYNAMIC_COLORS,
+    CMD_V2_SEND_DYNAMIC_COLORS,
+    CMD_WRITE_CONFIG,
+    CMD_WRITE_CUSTOM_COLORS,
+    build_packet,
+)
+from k87_rgb.web.app import create_app
+from k87_rgb.web.service import KeyboardService
+
+
+class _MockTransport:
+    def __init__(self, map_size: int = 128) -> None:
+        self.written: list[bytes] = []
+        self._map_size = map_size
+        self.closed = False
+
+    def write(self, data: bytes) -> int:
+        self.written.append(bytes(data))
+        return len(data)
+
+    def read(self, max_length: int, timeout_ms: int) -> bytes:
+        last = self.written[-1]
+        cmd = last[3]
+        size = last[4]
+        offset = last[5] | (last[6] << 8)
+        if cmd == CMD_READ_CAPABILITIES:
+            payload = bytes((0xAA, 0x55, 0x00, 0x00, 0x06, self._map_size, 0x18))
+            return build_packet(cmd, offset=offset, data=payload)[:max_length]
+        if cmd == CMD_READ_CONFIG:
+            return build_packet(cmd, offset=offset, data=bytes(size))[:max_length]
+        return build_packet(cmd, offset=offset, size=size)[:max_length]
+
+    def close(self) -> None:
+        self.closed = True
+
+
+def _make_client(tmp_path: Path) -> tuple[TestClient, _MockTransport]:
+    transport = _MockTransport(map_size=128)
+    service = KeyboardService(
+        config_dir=tmp_path,
+        transport_factory=lambda _p: transport,
+        endpoint_resolver=lambda _v, _p: "\\\\?\\HID#MOCK",
+        keepalive_interval=60.0,
+    )
+    app = create_app(service=service)
+    return TestClient(app), transport
+
+
+def test_layout_has_87_keys() -> None:
+    assert len(K87_TKL_LAYOUT) == 87
+    assert len({k.key_id for k in K87_TKL_LAYOUT}) == 87
+
+
+def test_index_and_status_endpoints(tmp_path: Path) -> None:
+    client, _transport = _make_client(tmp_path)
+    with client:
+        index_res = client.get("/")
+        assert index_res.status_code == 200
+        assert "K87 RGB Studio" in index_res.text
+
+        status_res = client.get("/api/status")
+        assert status_res.status_code == 200
+        data = status_res.json()
+        assert data["connected"] is True
+        assert data["evision_v2"] is True
+        assert data["map_size"] == 128
+
+
+def test_direct_custom_mode_and_reset_endpoints(tmp_path: Path) -> None:
+    client, transport = _make_client(tmp_path)
+    with client:
+        res_direct = client.post(
+            "/api/rgb/direct",
+            json={"led_colors": {"0": "#FF0000", "18": "#00FF00"}, "background": "#000000"},
+        )
+        assert res_direct.status_code == 200
+        assert any(pkt[3] == CMD_V2_SEND_DYNAMIC_COLORS for pkt in transport.written)
+
+        res_custom = client.post(
+            "/api/rgb/custom",
+            json={"led_colors": {"0": "#00A8FF"}, "colorset": 0, "brightness": 4},
+        )
+        assert res_custom.status_code == 200
+        assert any(pkt[3] == CMD_WRITE_CUSTOM_COLORS for pkt in transport.written)
+
+        res_mode = client.post(
+            "/api/rgb/mode",
+            json={"mode": 6, "color": "#FF00FF", "brightness": 4, "speed": 2},
+        )
+        assert res_mode.status_code == 200
+        assert any(pkt[3] == CMD_WRITE_CONFIG for pkt in transport.written)
+
+        res_reset = client.post("/api/rgb/reset")
+        assert res_reset.status_code == 200
+        assert transport.written[-1][3] == CMD_V2_END_DYNAMIC_COLORS
+
+
+def test_presets_and_keymap_override_persistence(tmp_path: Path) -> None:
+    client, _transport = _make_client(tmp_path)
+    with client:
+        save_res = client.post(
+            "/api/presets",
+            json={"name": "Gaming", "colors": {"18": "#ff0055"}},
+        )
+        assert save_res.status_code == 200
+        assert save_res.json()["presets"]["Gaming"]["18"] == "#FF0055"
+
+        remap_res = client.post("/api/keymap", json={"key_id": "ESC", "led_index": 7})
+        assert remap_res.status_code == 200
+
+        layout_res = client.get("/api/layout")
+        esc_key = next(k for k in layout_res.json()["keys"] if k["key_id"] == "ESC")
+        assert esc_key["led_index"] == 7
+
+        del_res = client.delete("/api/presets/Gaming")
+        assert del_res.status_code == 200
+        assert "Gaming" not in del_res.json()["presets"]
+
+
+def test_invalid_color_returns_400(tmp_path: Path) -> None:
+    client, _transport = _make_client(tmp_path)
+    with client:
+        res = client.post("/api/rgb/direct", json={"led_colors": {"0": "NOTACOLOR"}})
+        assert res.status_code == 400

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>K87 RGB Studio</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/css/gaskb.css">
+  <link rel="stylesheet" href="/static/css/keyboard.css">
+</head>
+<body>
+  <header class="site-header-centered">
+    <div class="header-leading">
+      <img src="/static/favicon.svg" alt="K87 RGB Studio" class="brand-icon">
+    </div>
+    <div class="header-center">
+      <h1 class="header-title">K87 RGB Studio</h1>
+      <div class="status-pill" id="statusPill">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="statusText">Connessione tastiera...</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <select id="seedSelect" class="select" aria-label="Tema colore" title="Tema colore">
+        <option value="indigo">Indigo</option>
+        <option value="amber">Amber</option>
+        <option value="emerald">Emerald</option>
+        <option value="ruby">Ruby</option>
+        <option value="slate">Slate</option>
+      </select>
+      <button id="themeToggle" class="btn btn-tonal btn-icon" title="Cambia tema Chiaro/Scuro" aria-label="Cambia tema">🌓</button>
+      <button id="aboutBtn" class="btn btn-tonal btn-icon" title="Info su K87 RGB Studio" aria-label="Info">ℹ️</button>
+    </div>
+  </header>
+
+  <nav class="tabs-centered" role="tablist">
+    <button class="tab-btn active" data-tab="per-key" role="tab">🎨 Per-Key Editor</button>
+    <button class="tab-btn" data-tab="modes" role="tab">✨ Modalità Hardware</button>
+    <button class="tab-btn" data-tab="mapper" role="tab">🔧 Mappa LED (0–127)</button>
+  </nav>
+
+  <main class="main-container">
+    <!-- TAB 1: Per-Key Editor -->
+    <section id="tab-per-key" class="tab-panel active">
+      <div class="card">
+        <div class="toolbar-row" style="justify-content: space-between;">
+          <div class="toolbar-row">
+            <div class="color-picker-wrap">
+              <input type="color" id="activeColor" value="#00a8ff" aria-label="Colore attivo">
+              <input type="text" id="activeColorHex" class="input" value="#00A8FF" style="width: 96px;">
+            </div>
+            <div class="swatch-bar" id="swatchBar"></div>
+          </div>
+          <div class="toolbar-row">
+            <button class="btn btn-tonal" data-fill="all">Tutti</button>
+            <button class="btn btn-tonal" data-fill="wasd">WASD</button>
+            <button class="btn btn-tonal" data-fill="arrow">Frecce</button>
+            <button class="btn btn-tonal" data-fill="func">F1–F12</button>
+            <button class="btn btn-outlined" data-fill="clear">Spegni</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="kb-scroll">
+          <div id="keyboardChassis" class="kb-chassis" aria-label="Tastiera Ziyoulang K87 TKL"></div>
+        </div>
+        <div class="toolbar-row" style="margin-top: 0.9rem; justify-content: space-between;">
+          <label class="toolbar-row" style="cursor: pointer; font-size: 0.88rem;">
+            <input type="checkbox" id="livePreviewToggle" checked>
+            <strong>Anteprima Live in RAM</strong> (keep-alive automatico, zero usura flash)
+          </label>
+          <div class="toolbar-row">
+            <button id="sendDirectBtn" class="btn btn-tonal">⚡ Invia in RAM</button>
+            <button id="saveFlashBtn" class="btn btn-primary">💾 Salva sulla Tastiera</button>
+            <button id="resetDirectBtn" class="btn btn-outlined">↩️ Ripristina Hardware</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Preset Locali</h2>
+        <div class="toolbar-row" style="margin-bottom: 0.75rem;">
+          <input type="text" id="presetNameInput" class="input" placeholder="Nome preset (es. Gaming, Coding...)" style="min-width: 240px;">
+          <button id="savePresetBtn" class="btn btn-tonal">Salva Preset</button>
+        </div>
+        <div id="presetsList" class="toolbar-row"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Hardware Modes -->
+    <section id="tab-modes" class="tab-panel">
+      <div class="card">
+        <h2 class="card-title">Effetti Hardware Integrati (EVision V2)</h2>
+        <div class="form-grid">
+          <div class="field">
+            <label for="hwModeSelect">Modalità</label>
+            <select id="hwModeSelect" class="select"></select>
+          </div>
+          <div class="field">
+            <label for="hwColor">Colore Effetto</label>
+            <div class="toolbar-row">
+              <input type="color" id="hwColor" value="#00a8ff">
+              <label style="display:flex; align-items:center; gap:0.4rem; cursor:pointer;">
+                <input type="checkbox" id="hwRandom"> Rainbow / Casuale
+              </label>
+            </div>
+          </div>
+          <div class="field">
+            <label for="hwBrightness">Luminosità: <span id="hwBrightnessVal">4</span> / 4</label>
+            <input type="range" id="hwBrightness" min="0" max="4" value="4">
+          </div>
+          <div class="field">
+            <label for="hwSpeed">Velocità (0=veloce, 5=lento): <span id="hwSpeedVal">2</span></label>
+            <input type="range" id="hwSpeed" min="0" max="5" value="2">
+          </div>
+        </div>
+        <button id="applyHwModeBtn" class="btn btn-primary">✨ Applica sulla Tastiera</button>
+      </div>
+    </section>
+
+    <!-- TAB 3: LED Matrix Mapper -->
+    <section id="tab-mapper" class="tab-panel">
+      <div class="card">
+        <h2 class="card-title">Calibrazione Indici LED (0–127)</h2>
+        <p style="margin: 0 0 0.85rem; color: var(--md-on-surface-variant); font-size: 0.88rem;">
+          Clicca qualsiasi casella <strong>0–127</strong> per illuminare in RAM solo quel LED fisico sulla tua K87. Se un tasto non corrisponde, selezionalo qui sotto e associa l'indice corretto.
+        </p>
+        <div class="toolbar-row" style="margin-bottom: 0.9rem;">
+          <select id="remapKeySelect" class="select"></select>
+          <input type="number" id="remapIndexInput" class="input" min="0" max="127" value="0" style="width: 90px;">
+          <button id="saveRemapBtn" class="btn btn-primary">Associa Indice al Tasto</button>
+          <button id="mapperResetBtn" class="btn btn-outlined">Spegni / Esci Test</button>
+        </div>
+        <div id="matrixGrid" class="matrix-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="version-badges">
+      <span class="badge" id="uiVersionBadge">UI v0.5.0</span>
+      <span class="badge" id="apiVersionBadge">API v0.5.0</span>
+    </div>
+    <span>gaskb-style</span>
+    <span>Se ti torna utile, sentiti libero di offrirmi un caffè su <a href="https://ko-fi.com/gaskb" target="_blank" rel="noopener">Ko-fi ☕</a></span>
+  </footer>
+
+  <!-- About Modal -->
+  <div id="aboutModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+    <div class="modal-card">
+      <h2 id="aboutTitle" style="margin-top: 0;">Info su K87 RGB Studio</h2>
+      <p>Controller RGB open-source per Windows dedicato alla tastiera meccanica <strong>Ziyoulang K87 RGB Tri-Mode</strong> (<code>VID 320F / PID 50C3</code>, protocollo EVision V2).</p>
+      <p style="font-size: 0.88rem; color: var(--md-on-surface-variant);">
+        Versione: <strong id="aboutVersion">v0.5.0</strong> · Licenza: <strong>MIT</strong> (GasKB 2026)
+      </p>
+      <p style="font-size: 0.88rem;">
+        K87 RGB Studio è gratis. Se ti torna utile, sentiti libero di <a href="https://ko-fi.com/gaskb" target="_blank" rel="noopener"><em>offrirmi un caffè ☕</em></a>.
+      </p>
+      <div style="text-align: right; margin-top: 1rem;">
+        <button id="closeAboutBtn" class="btn btn-primary">Chiudi</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <script src="/static/js/keyboard_ui.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

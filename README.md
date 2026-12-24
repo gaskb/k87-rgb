@@ -9,7 +9,7 @@
 Open-source Windows software to inspect and configure RGB key lighting on the **Ziyoulang K87 RGB Tri-Mode** mechanical keyboard (equivalent to Mambasnake x Ziyoulang K87 / Free Wolf K87 RGB), built around the EVision / Sonix USB controller (`VID 0x320F`, `PID 0x50C3`).
 
 > [!NOTE]
-> Currently in development (`v0.4.0`): supports read-only HID & Report Descriptor inspection, EVision V2 protocol probing, and **live RGB control** (RAM-direct per-key / full-board colors and persistent hardware Static mode).
+> Currently at `v0.5.0`: includes a local **gaskb-style Material 3 Web GUI (`k87-rgb ui`)** with an interactive 87-key TKL per-key RGB editor, automatic RAM direct-mode keep-alive, onboard flash persistence (`CMD 0x0B`), built-in hardware modes (`CMD 0x06`), a 0–127 LED matrix mapper, and local presets.
 
 ### Target Hardware
 
@@ -24,6 +24,9 @@ Open-source Windows software to inspect and configure RGB key lighting on the **
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
+
+# Launch the local K87 RGB Studio graphical UI (http://127.0.0.1:8787)
+k87-rgb ui
 
 # Read-only HID inspection of VID 320F / PID 50C3
 k87-rgb inspect
@@ -67,7 +70,7 @@ If you find this project useful, feel free to support its development on [Ko-fi]
 Software open-source per PC Windows dedicato all'ispezione e configurazione dell'illuminazione RGB dei tasti della tastiera meccanica **Ziyoulang K87 RGB Tri-Mode** (equivalente a Mambasnake x Ziyoulang K87 / Free Wolf K87 RGB), basata su controller USB EVision / Sonix (`VID 0x320F`, `PID 0x50C3`).
 
 > [!NOTE]
-> Attualmente in sviluppo (`v0.4.0`): supporta ispezione HID & Report Descriptor in sola lettura, probe del protocollo EVision V2 e **controllo RGB live** (colori per-key / tastiera intera in RAM e modalità Static persistente).
+> Attualmente alla versione `v0.5.0`: include una **UI grafica locale in stile gaskb-style Material 3 (`k87-rgb ui`)** con editor visuale interattivo TKL 87 tasti, keep-alive automatico in RAM per anteprima live, salvataggio persistente su tastiera (`CMD 0x0B`), modalità hardware integrate (`CMD 0x06`), calibratore matrice LED 0–127 e preset locali.
 
 ### Hardware Supportato
 
@@ -82,6 +85,9 @@ Software open-source per PC Windows dedicato all'ispezione e configurazione dell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
+
+# Avvia l'interfaccia grafica locale K87 RGB Studio (http://127.0.0.1:8787)
+k87-rgb ui
 
 # Ispezione HID in sola lettura di VID 320F / PID 50C3
 k87-rgb inspect

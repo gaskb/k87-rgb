@@ -134,6 +134,19 @@ def build_parser() -> argparse.ArgumentParser:
         help="Exit RAM direct RGB mode (CMD 0x13) and restore onboard lighting.",
     )
     _add_device_args(reset_cmd)
+
+    ui_cmd = subparsers.add_parser(
+        "ui",
+        help="Launch the local gaskb-style web GUI (K87 RGB Studio).",
+    )
+    ui_cmd.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1).")
+    ui_cmd.add_argument("--port", type=int, default=8787, help="Bind port (default: 8787).")
+    ui_cmd.add_argument(
+        "--no-browser",
+        action="store_true",
+        help="Do not automatically open the default web browser.",
+    )
+    _add_device_args(ui_cmd, with_timeout=False)
     return parser
 
 
@@ -283,6 +296,26 @@ def _handle_evision_command(
     return 2
 
 
+def _handle_ui(args: argparse.Namespace, vid: int, pid: int) -> int:
+    import threading
+    import webbrowser
+
+    import uvicorn
+
+    from k87_rgb.web.app import create_app
+    from k87_rgb.web.service import KeyboardService
+
+    url = f"http://{args.host}:{args.port}"
+    print(f"Starting K87 RGB Studio at {url} (Ctrl+C to stop)...")
+    if not args.no_browser:
+        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+
+    service = KeyboardService(vendor_id=vid, product_id=pid)
+    app = create_app(service=service)
+    uvicorn.run(app, host=args.host, port=args.port, log_level="info" if args.verbose else "warning")
+    return 0
+
+
 def main(
     argv: Sequence[str] | None = None,
     enumerator: EnumeratorFn | None = None,
@@ -308,6 +341,8 @@ def main(
     try:
         if args.command == "inspect":
             return _handle_inspect(args, vid, pid, enumerator, descriptor_reader)
+        if args.command == "ui":
+            return _handle_ui(args, vid, pid)
         return _handle_evision_command(args, vid, pid, enumerator, transport_factory)
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)

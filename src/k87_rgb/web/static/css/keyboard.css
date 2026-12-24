@@ -1,0 +1,165 @@
+/* Interactive 87-key TKL Keyboard & 128-LED Matrix Styles */
+.kb-scroll {
+  overflow-x: auto;
+  padding: 0.5rem 0.25rem;
+}
+
+.kb-chassis {
+  position: relative;
+  width: 1060px;
+  height: 360px;
+  margin: 0 auto;
+  padding: 16px;
+  border-radius: 16px;
+  background: #14161c;
+  border: 2px solid var(--md-outline-variant);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.5), var(--md-elevation-2);
+  user-select: none;
+}
+
+.keycap {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  background: #232732;
+  color: #f4f6fb;
+  border: 2px solid var(--key-rgb, #3a4052);
+  box-shadow: 0 0 12px -2px var(--key-glow, transparent), inset 0 -3px 0 rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  font-size: 0.74rem;
+  font-weight: 600;
+  transition: transform 0.06s, border-color 0.12s, box-shadow 0.12s;
+}
+
+.keycap:hover {
+  transform: translateY(-1px);
+  z-index: 2;
+}
+
+.keycap .key-idx {
+  font-size: 0.6rem;
+  opacity: 0.55;
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+.swatch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--md-outline-variant);
+  cursor: pointer;
+}
+.swatch.active {
+  border-color: var(--md-on-surface);
+  transform: scale(1.12);
+}
+
+.color-picker-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+input[type="color"] {
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: var(--md-shape-small);
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+}
+
+/* Hardware mode form */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.field label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--md-on-surface-variant);
+}
+
+/* 128-LED Matrix Mapper */
+.matrix-grid {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(46px, 1fr));
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+}
+
+.matrix-cell {
+  min-height: 42px;
+  border-radius: var(--md-shape-small);
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.74rem;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+}
+
+.matrix-cell.mapped {
+  border-color: var(--md-primary);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.matrix-cell.testing {
+  outline: 2px solid #ff3366;
+  font-weight: 700;
+}
+
+.matrix-cell small {
+  font-size: 0.62rem;
+  opacity: 0.8;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preset-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--md-shape-full);
+  background: var(--md-surface);
+  border: 1px solid var(--md-outline-variant);
+  font-size: 0.84rem;
+}
+
+.preset-chip button {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0 0.15rem;
+}

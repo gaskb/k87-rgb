@@ -4,6 +4,13 @@
 
 # English
 
+## [v0.5.0] - 2026-12-24
+
+### Added
+- Local **K87 RGB Studio** web GUI (`k87-rgb ui`) styled with `gaskb-style` Material Design 3 (Light/Dark mode, multi-theme seed switcher, SVG favicon, About modal, unified footer with version badges and Ko-fi link).
+- Interactive 87-key TKL per-key RGB editor with click/drag painting, quick zones, live RAM preview with automatic keep-alive thread (preventing EVision V2 direct-mode timeout), onboard flash save (`CMD 0x0B`), hardware mode controls (`CMD 0x06`), 0–127 LED matrix mapper, and local preset storage.
+- FastAPI REST backend and full `pytest` integration test suite (`tests/test_web_app.py`).
+
 ## [v0.4.0] - 2026-12-24
 
 ### Added
@@ -31,6 +38,13 @@
 ---
 
 # Italiano
+
+## [v0.5.0] - 2026-12-24
+
+### Novità
+- Interfaccia grafica web locale **K87 RGB Studio** (`k87-rgb ui`) in stile `gaskb-style` Material Design 3 (tema Light/Dark, selettore palette seed, favicon SVG, modale *Info su...*, footer unificato con badge versione e link Ko-fi).
+- Editor interattivo TKL 87 tasti per-key con pittura click/drag, selezioni rapide, anteprima live in RAM con thread keep-alive automatico (risolve il timeout della modalità diretta EVision V2), salvataggio permanente sulla tastiera (`CMD 0x0B`), gestione modalità hardware (`CMD 0x06`), calibratore matrice LED 0–127 e preset locali.
+- Backend REST FastAPI e suite completa di test di integrazione `pytest` (`tests/test_web_app.py`).
 
 ## [v0.4.0] - 2026-12-24
 
