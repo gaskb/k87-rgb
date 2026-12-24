@@ -225,19 +225,7 @@
 
     $("sendDirectBtn").addEventListener("click", async () => {
       await sendDirectFrame();
-      showToast("Frame RGB inviato in RAM (keep-alive attivo)");
-    });
-
-    $("saveFlashBtn").addEventListener("click", async () => {
-      try {
-        await api("/api/rgb/custom", {
-          method: "POST",
-          body: JSON.stringify({ led_colors: state.colorsByLed, background: "#000000", colorset: 0, brightness: 4 }),
-        });
-        showToast("Colori per-key salvati nella memoria della tastiera!");
-      } catch (err) {
-        showToast(err.message, true);
-      }
+      showToast("Frame RGB inviato in RAM (refresh continuo attivo)");
     });
 
     const resetAction = async () => {

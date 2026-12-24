@@ -4,6 +4,12 @@
 
 # English
 
+## [v0.6.1] - 2026-12-24
+
+### Fixed
+- Updated default 87-key TKL LED index map (`src/k87_rgb/layout.py`) to Ziyoulang K87's verified row-major (`row * 16 + col`) matrix so every key matches its physical position.
+- Removed the unsupported `Custom 0x14` flash button from the Per-Key UI to prevent accidentally turning off K87 LEDs.
+
 ## [v0.6.0] - 2026-12-24
 
 ### Fixed
@@ -50,6 +56,12 @@
 ---
 
 # Italiano
+
+## [v0.6.1] - 2026-12-24
+
+### Correzioni
+- Aggiornata la mappa predefinita degli 87 tasti TKL (`src/k87_rgb/layout.py`) alla matrice row-major (`row * 16 + col`) verificata sulla Ziyoulang K87, allineando i tasti alle posizioni fisiche reali.
+- Rimosso il pulsante di salvataggio flash `Custom 0x14` non supportato dal firmware K87 per evitare lo spegnimento accidentale dei LED.
 
 ## [v0.6.0] - 2026-12-24
 
