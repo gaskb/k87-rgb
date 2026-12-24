@@ -4,6 +4,11 @@
 
 # English
 
+## [v0.7.0] - 2026-12-24
+
+### Added
+- Complete hardware-verified 87-key TKL LED index map for Ziyoulang K87 RGB Tri-Mode (`320F:50C3`), including Row 4 (`Z=66`..`-=75`, `RShift=77`, `Up=78`), Row 5 (`Space=85`, `AltGr=89`..`Right=95`), and `PgUp=62` / `PgDn=63`.
+
 ## [v0.6.2] - 2026-12-24
 
 ### Fixed
@@ -61,6 +66,11 @@
 ---
 
 # Italiano
+
+## [v0.7.0] - 2026-12-24
+
+### Novità
+- Mappa LED completa e verificata su hardware di tutti gli 87 tasti TKL della Ziyoulang K87 RGB Tri-Mode (`320F:50C3`), inclusa Riga 4 (`Z=66`..`-=75`, `RShift=77`, `Su=78`), Riga 5 (`Space=85`, `AltGr=89`..`Dx=95`) e `PgUp=62` / `PgDn=63`.
 
 ## [v0.6.2] - 2026-12-24
 

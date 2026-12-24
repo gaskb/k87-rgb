@@ -1,4 +1,4 @@
-"""Standard 87-key TKL physical layout and verified Ziyoulang K87 row*16+col LED mapping."""
+"""Hardware-verified 87-key TKL physical layout and LED matrix map for Ziyoulang K87 (320F:50C3)."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ class KeyDef:
 
 
 def _build_default_k87_layout() -> tuple[KeyDef, ...]:
-    """Build 87-key TKL layout using Ziyoulang K87's verified row-major (row * 16 + col) matrix."""
+    """Build 87-key TKL layout using Ziyoulang K87's hardware-verified LED index map."""
     keys: list[KeyDef] = []
 
     # Row 0 (indices 0..15): Esc, F1..F12, PrtSc, ScrLk, Pause
@@ -48,7 +48,7 @@ def _build_default_k87_layout() -> tuple[KeyDef, ...]:
     for kid, lbl, x, w, led, grp in row0:
         keys.append(KeyDef(kid, lbl, 0, x, w, led, grp))
 
-    # Row 1 (indices 16..31 + 96): \, 1..0, ', ì, Bksp, Ins, Home, PgUp
+    # Row 1 (indices 16..31 + 62): \, 1..0, ', ì, Bksp, Ins, Home, PgUp(62)
     row1 = [
         ("GRAVE", "\\", 0.0, 1.0, 16, "num"),
         ("1", "1", 1.0, 1.0, 17, "num"),
@@ -66,12 +66,12 @@ def _build_default_k87_layout() -> tuple[KeyDef, ...]:
         ("BKSP", "Backspace", 13.0, 2.0, 29, "mod"),
         ("INS", "Ins", 15.25, 1.0, 30, "nav"),
         ("HOME", "Home", 16.25, 1.0, 31, "nav"),
-        ("PGUP", "PgUp", 17.25, 1.0, 96, "nav"),
+        ("PGUP", "PgUp", 17.25, 1.0, 62, "nav"),
     ]
     for kid, lbl, x, w, led, grp in row1:
         keys.append(KeyDef(kid, lbl, 1, x, w, led, grp))
 
-    # Row 2 (indices 32..47 + 97): Tab, Q..P, è, +, ù, Del, End, PgDn
+    # Row 2 (indices 32..47 + 63): Tab, Q..P, è, +, ù, Del, End, PgDn(63)
     row2 = [
         ("TAB", "Tab", 0.0, 1.5, 32, "mod"),
         ("Q", "Q", 1.5, 1.0, 33, "alpha"),
@@ -89,7 +89,7 @@ def _build_default_k87_layout() -> tuple[KeyDef, ...]:
         ("BSLASH", "ù", 13.5, 1.5, 45, "alpha"),
         ("DEL", "Del", 15.25, 1.0, 46, "nav"),
         ("END", "End", 16.25, 1.0, 47, "nav"),
-        ("PGDN", "PgDn", 17.25, 1.0, 97, "nav"),
+        ("PGDN", "PgDn", 17.25, 1.0, 63, "nav"),
     ]
     for kid, lbl, x, w, led, grp in row2:
         keys.append(KeyDef(kid, lbl, 2, x, w, led, grp))
@@ -113,38 +113,38 @@ def _build_default_k87_layout() -> tuple[KeyDef, ...]:
     for kid, lbl, x, w, led, grp in row3:
         keys.append(KeyDef(kid, lbl, 3, x, w, led, grp))
 
-    # Row 4 (indices 64..76): LShift, Z..M, ,, ., -, RShift, Up
+    # Row 4 (indices 64, 66..75, 77, 78): LShift(64), Z(66)..-(75), RShift(77), Up(78)
     row4 = [
         ("LSHIFT", "Shift", 0.0, 2.25, 64, "mod"),
-        ("Z", "Z", 2.25, 1.0, 65, "alpha"),
-        ("X", "X", 3.25, 1.0, 66, "alpha"),
-        ("C", "C", 4.25, 1.0, 67, "alpha"),
-        ("V", "V", 5.25, 1.0, 68, "alpha"),
-        ("B", "B", 6.25, 1.0, 69, "alpha"),
-        ("N", "N", 7.25, 1.0, 70, "alpha"),
-        ("M", "M", 8.25, 1.0, 71, "alpha"),
-        ("COMMA", ",", 9.25, 1.0, 72, "alpha"),
-        ("DOT", ".", 10.25, 1.0, 73, "alpha"),
-        ("SLASH", "-", 11.25, 1.0, 74, "alpha"),
-        ("RSHIFT", "Shift", 12.25, 2.75, 75, "mod"),
-        ("UP", "↑", 16.25, 1.0, 76, "arrow"),
+        ("Z", "Z", 2.25, 1.0, 66, "alpha"),
+        ("X", "X", 3.25, 1.0, 67, "alpha"),
+        ("C", "C", 4.25, 1.0, 68, "alpha"),
+        ("V", "V", 5.25, 1.0, 69, "alpha"),
+        ("B", "B", 6.25, 1.0, 70, "alpha"),
+        ("N", "N", 7.25, 1.0, 71, "alpha"),
+        ("M", "M", 8.25, 1.0, 72, "alpha"),
+        ("COMMA", ",", 9.25, 1.0, 73, "alpha"),
+        ("DOT", ".", 10.25, 1.0, 74, "alpha"),
+        ("SLASH", "-", 11.25, 1.0, 75, "alpha"),
+        ("RSHIFT", "Shift", 12.25, 2.75, 77, "mod"),
+        ("UP", "↑", 16.25, 1.0, 78, "arrow"),
     ]
     for kid, lbl, x, w, led, grp in row4:
         keys.append(KeyDef(kid, lbl, 4, x, w, led, grp))
 
-    # Row 5 (indices 80..90): LCtrl, LWin, LAlt, Space, RAlt, Fn, Menu, RCtrl, Left, Down, Right
+    # Row 5 (indices 80..82, 85, 89..95): LCtrl, LWin, LAlt, Space(85), AltGr(89)..Right(95)
     row5 = [
         ("LCTRL", "Ctrl", 0.0, 1.25, 80, "mod"),
         ("LWIN", "Win", 1.25, 1.25, 81, "mod"),
         ("LALT", "Alt", 2.5, 1.25, 82, "mod"),
-        ("SPACE", "Space", 3.75, 6.25, 83, "mod"),
-        ("RALT", "AltGr", 10.0, 1.25, 84, "mod"),
-        ("FN", "Fn", 11.25, 1.25, 85, "mod"),
-        ("MENU", "Menu", 12.5, 1.25, 86, "mod"),
-        ("RCTRL", "Ctrl", 13.75, 1.25, 87, "mod"),
-        ("LEFT", "←", 15.25, 1.0, 88, "arrow"),
-        ("DOWN", "↓", 16.25, 1.0, 89, "arrow"),
-        ("RIGHT", "→", 17.25, 1.0, 90, "arrow"),
+        ("SPACE", "Space", 3.75, 6.25, 85, "mod"),
+        ("RALT", "AltGr", 10.0, 1.25, 89, "mod"),
+        ("FN", "Fn", 11.25, 1.25, 90, "mod"),
+        ("MENU", "Menu", 12.5, 1.25, 91, "mod"),
+        ("RCTRL", "Ctrl", 13.75, 1.25, 92, "mod"),
+        ("LEFT", "←", 15.25, 1.0, 93, "arrow"),
+        ("DOWN", "↓", 16.25, 1.0, 94, "arrow"),
+        ("RIGHT", "→", 17.25, 1.0, 95, "arrow"),
     ]
     for kid, lbl, x, w, led, grp in row5:
         keys.append(KeyDef(kid, lbl, 5, x, w, led, grp))
