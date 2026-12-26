@@ -17,6 +17,8 @@ from k87_rgb.protocol import (
     EVisionProtocolError,
     build_packet,
     compute_checksum,
+    find_vendor_endpoint_path,
+    os_hid_error_hint,
     parse_response,
 )
 
@@ -153,3 +155,36 @@ def test_cli_probe_json_output(capsys: pytest.CaptureFixture[str]) -> None:
     assert payload["evision_v2_detected"] is True
     assert payload["map_size"] == 0x57
     assert payload["macros_size"] == 256
+
+
+def test_find_vendor_endpoint_linux_zero_usage_page_fallback() -> None:
+    def linux_enum(_v: int, _p: int) -> list[dict[str, object]]:
+        return [
+            {"vendor_id": 0x320F, "product_id": 0x50C3, "interface_number": 0, "usage_page": 0, "usage": 0, "path": b"/dev/hidraw0"},
+            {"vendor_id": 0x320F, "product_id": 0x50C3, "interface_number": 1, "usage_page": 0, "usage": 0, "path": b"/dev/hidraw1"},
+        ]
+
+    assert find_vendor_endpoint_path(enumerator=linux_enum) == "/dev/hidraw1"
+    assert find_vendor_endpoint_path(interface_number=0, enumerator=linux_enum) == "/dev/hidraw0"
+    assert find_vendor_endpoint_path(path_override="/dev/hidraw9", enumerator=linux_enum) == "/dev/hidraw9"
+
+
+def test_os_hid_error_hint_messages() -> None:
+    assert "udev-rules" in os_hid_error_hint("permission denied", platform="linux")
+    assert "Input Monitoring" in os_hid_error_hint("not permitted", platform="darwin")
+    assert "Windows" in os_hid_error_hint("open failed", platform="win32")
+
+
+def test_cli_probe_with_explicit_path_override(capsys: pytest.CaptureFixture[str]) -> None:
+    cap_reply = build_packet(CMD_READ_CAPABILITIES, offset=0, data=bytes((0xAA, 0x55, 0, 0, 0, 128, 2)))
+    cfg_reply = build_packet(CMD_READ_CONFIG, offset=0, data=bytes(18))
+    opened: list[str] = []
+
+    def factory(path: str) -> _FakeTransport:
+        opened.append(path)
+        return _FakeTransport([cap_reply, cfg_reply])
+
+    exit_code = main(["probe", "--path", "/dev/hidraw4", "--json"], transport_factory=factory)
+    assert exit_code == 0
+    assert opened == ["/dev/hidraw4"]
+    assert json.loads(capsys.readouterr().out)["endpoint_path"] == "/dev/hidraw4"

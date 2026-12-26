@@ -43,7 +43,11 @@ from k87_rgb.rgb_controller import (
 TransportFactoryFn = Callable[[str], HidTransport]
 
 
-def _add_device_args(subparser: argparse.ArgumentParser, with_timeout: bool = True) -> None:
+def _add_device_args(
+    subparser: argparse.ArgumentParser,
+    with_timeout: bool = True,
+    with_endpoint_override: bool = True,
+) -> None:
     subparser.add_argument(
         "--vid",
         default=f"{K87_PROFILE.vendor_id:04X}",
@@ -54,6 +58,18 @@ def _add_device_args(subparser: argparse.ArgumentParser, with_timeout: bool = Tr
         default=f"{K87_PROFILE.product_id:04X}",
         help=f"USB Product ID in hex (default: {K87_PROFILE.product_id:04X}).",
     )
+    if with_endpoint_override:
+        subparser.add_argument(
+            "--interface",
+            type=int,
+            default=None,
+            help="Force a specific USB HID interface number (useful on Linux if usage_page is 0).",
+        )
+        subparser.add_argument(
+            "--path",
+            default=None,
+            help="Force an explicit HID device path (e.g. /dev/hidraw3 or OS path from 'inspect').",
+        )
     if with_timeout:
         subparser.add_argument(
             "--timeout-ms",
@@ -78,7 +94,7 @@ def build_parser() -> argparse.ArgumentParser:
         "inspect",
         help="Read-only inspection of exposed HID interfaces (no writes sent).",
     )
-    _add_device_args(inspect_cmd, with_timeout=False)
+    _add_device_args(inspect_cmd, with_timeout=False, with_endpoint_override=False)
     inspect_cmd.add_argument(
         "--vendor-only",
         action="store_true",
@@ -171,16 +187,16 @@ def _resolve_vendor_path(
     vid: int,
     pid: int,
     enumerator: EnumeratorFn | None,
+    interface_number: int | None = None,
+    path_override: str | None = None,
 ) -> str:
-    if enumerator is not None:
-        endpoints = enumerate_endpoints(vid, pid, enumerator=enumerator)
-        vendor_eps = [ep for ep in endpoints if ep.is_vendor_defined]
-        if not vendor_eps:
-            raise EVisionProtocolError(
-                f"No vendor-defined HID endpoint found for {vid:04X}:{pid:04X}."
-            )
-        return vendor_eps[0].path
-    return find_vendor_endpoint_path(vid, pid)
+    return find_vendor_endpoint_path(
+        vid,
+        pid,
+        interface_number=interface_number,
+        path_override=path_override,
+        enumerator=enumerator,
+    )
 
 
 def _collect_descriptors(
@@ -270,7 +286,13 @@ def _handle_evision_command(
     enumerator: EnumeratorFn | None,
     transport_factory: TransportFactoryFn | None,
 ) -> int:
-    path = _resolve_vendor_path(vid, pid, enumerator)
+    path = _resolve_vendor_path(
+        vid,
+        pid,
+        enumerator,
+        interface_number=args.interface,
+        path_override=args.path,
+    )
     factory = transport_factory or HidapiTransport
 
     with EVisionClient(factory(path), endpoint_path=path, timeout_ms=args.timeout_ms) as client:
@@ -327,7 +349,16 @@ def _handle_ui(args: argparse.Namespace, vid: int, pid: int) -> int:
     if not args.no_browser:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
 
-    service = KeyboardService(vendor_id=vid, product_id=pid)
+    service = KeyboardService(
+        vendor_id=vid,
+        product_id=pid,
+        endpoint_resolver=lambda v, p: find_vendor_endpoint_path(
+            v,
+            p,
+            interface_number=args.interface,
+            path_override=args.path,
+        ),
+    )
     app = create_app(service=service, restore_on_start=args.restore)
     uvicorn.run(app, host=args.host, port=args.port, log_level="info" if args.verbose else "warning")
     return 0

@@ -4,6 +4,12 @@
 
 # English
 
+## [v0.9.0] - 2026-12-27
+
+### Added
+- Linux HID endpoint fallback (`interface_number=1` when `usage_page` is reported as `0x0000`) and explicit `--interface` / `--path` CLI overrides on EVision commands and `ui`.
+- OS-specific HID troubleshooting hints (`os_hid_error_hint`) for Linux (`udev`), macOS (`Input Monitoring` / `--vendor-only`), and Windows.
+
 ## [v0.8.2] - 2026-12-27
 
 ### Fixed
@@ -91,6 +97,12 @@
 ---
 
 # Italiano
+
+## [v0.9.0] - 2026-12-27
+
+### Novità
+- Fallback automatico endpoint HID su Linux (`interface_number=1` quando `usage_page` viene riportato come `0x0000`) e flag CLI espliciti `--interface` / `--path` sui comandi EVision e `ui`.
+- Suggerimenti diagnostici specifici per sistema operativo (`os_hid_error_hint`) per Linux (`udev`), macOS (`Input Monitoring` / `--vendor-only`) e Windows.
 
 ## [v0.8.2] - 2026-12-27
 

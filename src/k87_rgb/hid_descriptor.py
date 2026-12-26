@@ -185,8 +185,12 @@ def _default_descriptor_reader(path: str) -> bytes:
     except HidInspectionError:
         raise
     except Exception as exc:  # pragma: no cover - OS/device access path
+        from k87_rgb.protocol import os_hid_error_hint
+
+        hint = os_hid_error_hint(exc)
+        suffix = f" {hint}" if hint else ""
         raise HidInspectionError(
-            f"Unable to read HID report descriptor from {path}: {exc}"
+            f"Unable to read HID report descriptor from {path}: {exc}.{suffix}"
         ) from exc
     finally:
         try:

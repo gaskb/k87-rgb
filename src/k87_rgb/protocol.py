@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import logging
+import sys
 from dataclasses import asdict, dataclass
 from typing import Any, Protocol
 
 from k87_rgb.devices import K87_PROFILE
-from k87_rgb.hid_inspector import HidInspectionError, enumerate_endpoints
+from k87_rgb.hid_inspector import EnumeratorFn, HidInspectionError, enumerate_endpoints
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +31,22 @@ CMD_V2_SEND_DYNAMIC_COLORS = 0x12
 CMD_V2_END_DYNAMIC_COLORS = 0x13
 
 DEFAULT_READ_TIMEOUT_MS = 500
+EVISION_FALLBACK_INTERFACE = 1
+
+
+def os_hid_error_hint(exc: Exception | str, platform: str | None = None) -> str:
+    """Return an OS-specific troubleshooting hint for HID open/access errors."""
+    plat = (platform or sys.platform).lower()
+    msg = str(exc).lower()
+    if plat.startswith("linux"):
+        if any(tok in msg for tok in ("permission", "access", "eacces", "open failed", "unable to open")):
+            return "Hint: on Linux install udev permissions via 'k87-rgb udev-rules' and replug the keyboard."
+        return "Hint: on Linux verify hidraw/udev permissions ('k87-rgb udev-rules') or pass --interface / --path."
+    if plat == "darwin":
+        return "Hint: on macOS target the vendor interface (--vendor-only) or grant Input Monitoring to your terminal."
+    if plat.startswith("win"):
+        return "Hint: on Windows close any competing RGB driver software that may hold the HID interface."
+    return ""
 
 
 class EVisionProtocolError(RuntimeError):
@@ -62,7 +79,9 @@ class HidapiTransport:
         try:
             self._dev.open_path(path.encode("utf-8"))
         except Exception as exc:  # pragma: no cover - OS/device access path
-            raise EVisionProtocolError(f"Failed to open HID path {path}: {exc}") from exc
+            hint = os_hid_error_hint(exc)
+            suffix = f" {hint}" if hint else ""
+            raise EVisionProtocolError(f"Failed to open HID path {path}: {exc}.{suffix}") from exc
 
     def write(self, data: bytes) -> int:
         return int(self._dev.write(data))
@@ -380,19 +399,47 @@ class EVisionClient:
 def find_vendor_endpoint_path(
     vendor_id: int = K87_PROFILE.vendor_id,
     product_id: int = K87_PROFILE.product_id,
+    interface_number: int | None = None,
+    path_override: str | None = None,
+    enumerator: EnumeratorFn | None = None,
 ) -> str:
-    """Locate the first vendor-defined HID endpoint path for the target VID/PID."""
+    """Locate the vendor HID endpoint path, with explicit overrides and Linux IF fallback."""
+    if path_override and path_override.strip():
+        return path_override.strip()
+
     try:
-        endpoints = enumerate_endpoints(vendor_id, product_id)
+        endpoints = enumerate_endpoints(vendor_id, product_id, enumerator=enumerator)
     except HidInspectionError as exc:
         raise EVisionProtocolError(str(exc)) from exc
+
+    if interface_number is not None:
+        matches = [ep for ep in endpoints if ep.interface_number == interface_number]
+        vendor_matches = [ep for ep in matches if ep.is_vendor_defined]
+        chosen = vendor_matches[0] if vendor_matches else (matches[0] if matches else None)
+        if chosen is not None:
+            return chosen.path
+        raise EVisionProtocolError(
+            f"No HID endpoint found on interface {interface_number} for {vendor_id:04X}:{product_id:04X}."
+        )
 
     for ep in endpoints:
         if ep.is_vendor_defined:
             return ep.path
+
+    # Linux libusb/older hidraw fallback: usage_page may be reported as 0x0000.
+    if endpoints and all(ep.usage_page == 0 for ep in endpoints):
+        fallback = [ep for ep in endpoints if ep.interface_number == EVISION_FALLBACK_INTERFACE]
+        if fallback:
+            logger.warning(
+                "All HID endpoints reported usage_page=0x0000; falling back to interface %d (%s).",
+                EVISION_FALLBACK_INTERFACE,
+                fallback[0].path,
+            )
+            return fallback[0].path
+
     raise EVisionProtocolError(
         f"No vendor-defined HID endpoint (UsagePage >= 0xFF00) found for "
-        f"{vendor_id:04X}:{product_id:04X}."
+        f"{vendor_id:04X}:{product_id:04X}. Try 'k87-rgb inspect' and pass --interface or --path."
     )
 
 
