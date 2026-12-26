@@ -152,9 +152,13 @@
       delBtn.textContent = "×";
       delBtn.title = "Elimina preset";
       delBtn.addEventListener("click", async () => {
-        const res = await api(`/api/presets/${encodeURIComponent(name)}`, { method: "DELETE" });
-        renderPresets(res.presets);
-        showToast(`Preset "${name}" eliminato`);
+        try {
+          const res = await api(`/api/presets/${encodeURIComponent(name)}`, { method: "DELETE" });
+          renderPresets(res.presets);
+          showToast(`Preset "${name}" eliminato`);
+        } catch (err) {
+          showToast(err.message, true);
+        }
       });
       chip.append(loadBtn, delBtn);
       container.appendChild(chip);

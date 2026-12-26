@@ -27,7 +27,12 @@ window.K87KeyboardUI = (() => {
       el.style.width = `${width}px`;
       el.style.height = `${height}px`;
 
-      el.innerHTML = `<span>${key.label}</span><span class="key-idx">#${key.led_index}</span>`;
+      const lblSpan = document.createElement("span");
+      lblSpan.textContent = key.label;
+      const idxSpan = document.createElement("span");
+      idxSpan.className = "key-idx";
+      idxSpan.textContent = `#${key.led_index}`;
+      el.append(lblSpan, idxSpan);
       applyKeyVisual(el, colorsByLed[key.led_index] || "#000000");
 
       const paintThis = () => {
@@ -75,7 +80,11 @@ window.K87KeyboardUI = (() => {
       const label = byLed.get(idx);
       if (label) btn.classList.add("mapped");
       if (idx === activeTestIndex) btn.classList.add("testing");
-      btn.innerHTML = `<span>${idx}</span><small>${label || "—"}</small>`;
+      const idxSpan = document.createElement("span");
+      idxSpan.textContent = String(idx);
+      const lblSmall = document.createElement("small");
+      lblSmall.textContent = label || "—";
+      btn.append(idxSpan, lblSmall);
       btn.addEventListener("click", () => onTestIndex(idx));
       container.appendChild(btn);
     }

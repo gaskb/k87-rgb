@@ -4,6 +4,13 @@
 
 # English
 
+## [v0.8.2] - 2026-12-27
+
+### Fixed
+- Handle HTTP errors with toast notification when deleting presets in the Web UI (`app.js`).
+- Replaced `innerHTML` keycap/matrix rendering with safe DOM node creation (`textContent`) in `keyboard_ui.js`.
+- Removed stale static `v0.5.0` fallback labels in `index.html` and added the GitHub repository link to the About modal.
+
 ## [v0.8.1] - 2026-12-27
 
 ### Fixed
@@ -84,6 +91,13 @@
 ---
 
 # Italiano
+
+## [v0.8.2] - 2026-12-27
+
+### Correzioni
+- Aggiunta gestione errori (`try/catch` con toast) sull'eliminazione dei preset nella Web UI (`app.js`).
+- Sostituito `innerHTML` con creazione sicura di nodi DOM (`textContent`) in `keyboard_ui.js`.
+- Rimossi i fallback statici obsoleti `v0.5.0` in `index.html` e aggiunto il link al repository GitHub nel modale *Info su...*.
 
 ## [v0.8.1] - 2026-12-27
 
