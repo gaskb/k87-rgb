@@ -13,7 +13,6 @@ from k87_rgb import __version__
 from k87_rgb.devices import K87_PROFILE
 from k87_rgb.layout import K87_TKL_LAYOUT
 from k87_rgb.protocol import (
-    CMD_V2_SEND_DYNAMIC_COLORS,
     EVisionClient,
     EVisionProtocolError,
     HidTransport,
@@ -190,8 +189,12 @@ class KeyboardService:
         bg = RGBColor.from_hex(background_hex)
         parsed = {int(idx): RGBColor.from_hex(hx) for idx, hx in led_colors.items()}
         with self._lock:
-            _client, ctrl = self._ensure_connected()
-            slots = ctrl.set_direct_leds(parsed, background=bg)
+            try:
+                _client, ctrl = self._ensure_connected()
+                slots = ctrl.set_direct_leds(parsed, background=bg)
+            except EVisionProtocolError:
+                self._disconnect_locked()
+                raise
             self._direct_frame_colors = parsed
             self._direct_frame_bg = bg
             self._direct_active = True
@@ -251,20 +254,26 @@ class KeyboardService:
         bg = RGBColor.from_hex(background_hex)
         parsed = {int(idx): RGBColor.from_hex(hx) for idx, hx in led_colors.items()}
         with self._lock:
-            _client, ctrl = self._ensure_connected()
-            if self._direct_active:
-                try:
-                    ctrl.end_direct()
-                except EVisionProtocolError:
-                    pass
-                self._direct_active = False
-            return ctrl.set_custom_colors(
-                parsed,
-                colorset=colorset,
-                background=bg,
-                activate=True,
-                brightness=brightness,
-            )
+            try:
+                _client, ctrl = self._ensure_connected()
+                if self._direct_active:
+                    try:
+                        ctrl.end_direct()
+                    except EVisionProtocolError:
+                        pass
+                    self._direct_active = False
+                slots = ctrl.set_custom_colors(
+                    parsed,
+                    colorset=colorset,
+                    background=bg,
+                    activate=True,
+                    brightness=brightness,
+                )
+            except EVisionProtocolError:
+                self._disconnect_locked()
+                raise
+            self._save_json(self.state_path, {"mode": "hardware"})
+            return slots
 
     def apply_hardware_mode(
         self,
@@ -279,29 +288,38 @@ class KeyboardService:
         mode = EVisionMode(mode_value)
         color = RGBColor.from_hex(color_hex)
         with self._lock:
-            _client, ctrl = self._ensure_connected()
-            if self._direct_active:
-                try:
-                    ctrl.end_direct()
-                except EVisionProtocolError:
-                    pass
-                self._direct_active = False
-            ctrl.set_hardware_mode(
-                mode=mode,
-                color=color,
-                brightness=brightness,
-                speed=speed,
-                direction=direction,
-                random_colors=random_colors,
-            )
+            try:
+                _client, ctrl = self._ensure_connected()
+                if self._direct_active:
+                    try:
+                        ctrl.end_direct()
+                    except EVisionProtocolError:
+                        pass
+                    self._direct_active = False
+                ctrl.set_hardware_mode(
+                    mode=mode,
+                    color=color,
+                    brightness=brightness,
+                    speed=speed,
+                    direction=direction,
+                    random_colors=random_colors,
+                )
+            except EVisionProtocolError:
+                self._disconnect_locked()
+                raise
+            self._save_json(self.state_path, {"mode": "hardware"})
 
     def reset_direct(self) -> None:
         """Exit RAM direct mode (CMD 0x13), stop keep-alive, and clear saved direct state."""
         with self._lock:
             self._direct_active = False
             self._save_json(self.state_path, {"mode": "hardware"})
-            _client, ctrl = self._ensure_connected()
-            ctrl.end_direct()
+            try:
+                _client, ctrl = self._ensure_connected()
+                ctrl.end_direct()
+            except EVisionProtocolError:
+                self._disconnect_locked()
+                raise
 
     def list_presets(self) -> dict[str, dict[str, str]]:
         return self._load_json(self.presets_path, default={})

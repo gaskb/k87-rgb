@@ -157,3 +157,64 @@ def test_saved_state_auto_restores_on_startup(tmp_path: Path) -> None:
     app2 = create_app(service=service2, restore_on_start=True)
     with TestClient(app2):
         assert any(pkt[3] == CMD_V2_SEND_DYNAMIC_COLORS for pkt in transport2.written)
+
+
+def test_hardware_mode_updates_saved_state_and_skips_direct_restore(tmp_path: Path) -> None:
+    client1, _t1 = _make_client(tmp_path)
+    with client1:
+        assert client1.post(
+            "/api/rgb/direct",
+            json={"led_colors": {"0": "#00A8FF"}, "background": "#000000"},
+        ).status_code == 200
+        assert client1.post(
+            "/api/rgb/mode",
+            json={"mode": 6, "color": "#FF00FF", "brightness": 4, "speed": 2},
+        ).status_code == 200
+        assert client1.get("/api/state").json() == {"mode": "hardware"}
+
+    transport2 = _MockTransport(map_size=128)
+    service2 = KeyboardService(
+        config_dir=tmp_path,
+        transport_factory=lambda _p: transport2,
+        endpoint_resolver=lambda _v, _p: "\\\\?\\HID#MOCK",
+        keepalive_interval=60.0,
+    )
+    app2 = create_app(service=service2, restore_on_start=True)
+    with TestClient(app2):
+        assert not any(pkt[3] == CMD_V2_SEND_DYNAMIC_COLORS for pkt in transport2.written)
+
+
+def test_protocol_error_disconnects_and_allows_usb_reconnect(tmp_path: Path) -> None:
+    created: list[_MockTransport] = []
+
+    class _FlakyTransport(_MockTransport):
+        def __init__(self, fail_writes: bool) -> None:
+            super().__init__(map_size=128)
+            self._fail_writes = fail_writes
+
+        def write(self, data: bytes) -> int:
+            if self._fail_writes and data[3] == CMD_V2_SEND_DYNAMIC_COLORS:
+                return -1
+            return super().write(data)
+
+    def factory(_path: str) -> _MockTransport:
+        t = _FlakyTransport(fail_writes=(len(created) == 0))
+        created.append(t)
+        return t
+
+    service = KeyboardService(
+        config_dir=tmp_path,
+        transport_factory=factory,
+        endpoint_resolver=lambda _v, _p: "\\\\?\\HID#MOCK",
+        keepalive_interval=60.0,
+    )
+    app = create_app(service=service)
+    with TestClient(app) as client:
+        res_fail = client.post("/api/rgb/direct", json={"led_colors": {"0": "#FF0000"}})
+        assert res_fail.status_code == 503
+        assert len(created) == 1
+        assert created[0].closed is True
+
+        res_ok = client.post("/api/rgb/direct", json={"led_colors": {"0": "#00FF00"}})
+        assert res_ok.status_code == 200
+        assert len(created) == 2

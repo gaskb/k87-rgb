@@ -4,6 +4,13 @@
 
 # English
 
+## [v0.8.1] - 2026-12-27
+
+### Fixed
+- Persist `{"mode": "hardware"}` in `state.json` when applying hardware modes or saving custom colorsets so `--restore` does not overwrite hardware effects on reboot.
+- Close stale HID handles on `EVisionProtocolError` across all `KeyboardService` write operations to enable automatic USB reconnection after unplug/replug.
+- Removed unused `CMD_V2_SEND_DYNAMIC_COLORS` import in `src/k87_rgb/web/service.py`.
+
 ## [v0.8.0] - 2026-12-24
 
 ### Added
@@ -77,6 +84,13 @@
 ---
 
 # Italiano
+
+## [v0.8.1] - 2026-12-27
+
+### Correzioni
+- Salvataggio di `{"mode": "hardware"}` in `state.json` anche quando si applicano modalità hardware o colorset custom, evitando che `--restore` sovrascriva l'effetto hardware al riavvio.
+- Chiusura automatica dell'handle HID su `EVisionProtocolError` in tutte le operazioni di scrittura di `KeyboardService`, garantendo la riconnessione USB dopo scollegamento/ricollegamento.
+- Rimosso import inutilizzato `CMD_V2_SEND_DYNAMIC_COLORS` in `src/k87_rgb/web/service.py`.
 
 ## [v0.8.0] - 2026-12-24
 
