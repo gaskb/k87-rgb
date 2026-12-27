@@ -1,31 +1,66 @@
-"""Windows Startup auto-start management (no admin privileges, zero console window)."""
+"""Cross-platform login auto-start management (Windows Startup, macOS LaunchAgent, Linux systemd/XDG)."""
 
 from __future__ import annotations
 
+import logging
 import os
+import plistlib
+import shlex
+import shutil
+import subprocess
 import sys
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
+logger = logging.getLogger(__name__)
+
 STARTUP_SCRIPT_NAME = "K87-RGB-Studio.vbs"
+LAUNCHD_LABEL = "net.gaskb.k87-rgb"
+LAUNCHD_PLIST_NAME = f"{LAUNCHD_LABEL}.plist"
+SYSTEMD_UNIT_NAME = "k87-rgb.service"
+XDG_DESKTOP_NAME = "k87-rgb.desktop"
+
+CommandRunnerFn = Callable[[Sequence[str]], int]
 
 
-def default_startup_dir() -> Path:
-    """Return the current user's Windows Startup folder."""
-    appdata = os.environ.get("APPDATA")
-    if appdata:
-        return (
-            Path(appdata)
-            / "Microsoft"
-            / "Windows"
-            / "Start Menu"
-            / "Programs"
-            / "Startup"
-        )
-    return Path.home() / "AppData" / "Roaming" / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup"
+def _normalize_platform(platform: str | None = None) -> str:
+    plat = (platform or sys.platform).lower()
+    if plat.startswith("win"):
+        return "win32"
+    if plat == "darwin":
+        return "darwin"
+    if plat.startswith("linux"):
+        return "linux"
+    raise RuntimeError(f"Unsupported platform for autostart: {plat!r}")
+
+
+def _default_runner(cmd: Sequence[str]) -> int:
+    try:
+        res = subprocess.run(cmd, check=False, capture_output=True, text=True)
+        return int(res.returncode)
+    except OSError as exc:  # pragma: no cover - OS binary missing
+        logger.warning("Command %s failed: %s", cmd, exc)
+        return 1
+
+
+def default_startup_dir(platform: str | None = None, linux_backend: str = "systemd") -> Path:
+    """Return the default user auto-start directory for the target OS."""
+    plat = _normalize_platform(platform)
+    if plat == "win32":
+        appdata = os.environ.get("APPDATA")
+        if appdata:
+            return Path(appdata) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup"
+        return Path.home() / "AppData" / "Roaming" / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup"
+    if plat == "darwin":
+        return Path.home() / "Library" / "LaunchAgents"
+    xdg_config = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config"))
+    if linux_backend == "xdg":
+        return xdg_config / "autostart"
+    return xdg_config / "systemd" / "user"
 
 
 def resolve_pythonw_executable(python_exe: Path | None = None) -> Path:
-    """Resolve pythonw.exe sibling next to python.exe for windowless execution."""
+    """Resolve pythonw.exe sibling next to python.exe on Windows for windowless execution."""
     base = python_exe or Path(sys.executable)
     candidate = base.with_name("pythonw.exe")
     if candidate.exists():
@@ -38,7 +73,7 @@ def build_startup_vbs(
     host: str = "127.0.0.1",
     port: int = 8787,
 ) -> str:
-    """Build a minimal WScript VBScript launcher that starts k87-rgb hidden."""
+    """Build a minimal WScript VBScript launcher that starts k87-rgb hidden on Windows."""
     exe_str = str(python_exe).replace('"', '""')
     cmd = f'"{exe_str}" -m k87_rgb.cli ui --host {host} --port {port} --no-browser --restore'
     escaped = cmd.replace('"', '""')
@@ -49,36 +84,249 @@ def build_startup_vbs(
     )
 
 
+def build_launchd_plist(
+    python_exe: Path,
+    host: str = "127.0.0.1",
+    port: int = 8787,
+    log_path: Path | None = None,
+) -> bytes:
+    """Build a macOS LaunchAgent property list (XML) for background login startup."""
+    log_file = str(log_path or (Path.home() / "Library" / "Logs" / "k87-rgb.log"))
+    payload = {
+        "Label": LAUNCHD_LABEL,
+        "ProgramArguments": [
+            str(python_exe),
+            "-m",
+            "k87_rgb.cli",
+            "ui",
+            "--host",
+            host,
+            "--port",
+            str(port),
+            "--no-browser",
+            "--restore",
+        ],
+        "RunAtLoad": True,
+        "KeepAlive": False,
+        "StandardOutPath": log_file,
+        "StandardErrorPath": log_file,
+    }
+    return plistlib.dumps(payload, fmt=plistlib.FMT_XML)
+
+
+def build_systemd_unit(
+    python_exe: Path,
+    host: str = "127.0.0.1",
+    port: int = 8787,
+) -> str:
+    """Build a Linux systemd --user service unit for K87 RGB Studio."""
+    exec_cmd = shlex.join(
+        [
+            str(python_exe),
+            "-m",
+            "k87_rgb.cli",
+            "ui",
+            "--host",
+            host,
+            "--port",
+            str(port),
+            "--no-browser",
+            "--restore",
+        ]
+    )
+    return (
+        "[Unit]\n"
+        "Description=K87 RGB Studio (Ziyoulang K87 lighting service)\n"
+        "After=graphical-session.target\n\n"
+        "[Service]\n"
+        "Type=simple\n"
+        f"ExecStart={exec_cmd}\n"
+        "Restart=on-failure\n"
+        "RestartSec=3\n\n"
+        "[Install]\n"
+        "WantedBy=default.target\n"
+    )
+
+
+def build_xdg_desktop(
+    python_exe: Path,
+    host: str = "127.0.0.1",
+    port: int = 8787,
+) -> str:
+    """Build a Linux XDG autostart .desktop entry (fallback when systemd --user is unavailable)."""
+    exec_cmd = shlex.join(
+        [
+            str(python_exe),
+            "-m",
+            "k87_rgb.cli",
+            "ui",
+            "--host",
+            host,
+            "--port",
+            str(port),
+            "--no-browser",
+            "--restore",
+        ]
+    )
+    return (
+        "[Desktop Entry]\n"
+        "Type=Application\n"
+        "Name=K87 RGB Studio\n"
+        "Comment=Restore and serve Ziyoulang K87 per-key RGB lighting\n"
+        f"Exec={exec_cmd}\n"
+        "Terminal=false\n"
+        "X-GNOME-Autostart-enabled=true\n"
+    )
+
+
+def _detect_linux_backend(
+    startup_dir: Path | None,
+    command_runner: CommandRunnerFn | None,
+    linux_backend: str | None = None,
+) -> str:
+    if linux_backend in ("systemd", "xdg"):
+        return linux_backend
+    if command_runner is not None:
+        return "systemd" if command_runner(["systemctl", "--user", "--version"]) == 0 else "xdg"
+    if startup_dir is not None:
+        return "systemd"
+    if shutil.which("systemctl") is None:
+        return "xdg"
+    return "systemd" if _default_runner(["systemctl", "--user", "--version"]) == 0 else "xdg"
+
+
 def enable_autostart(
     startup_dir: Path | None = None,
     python_exe: Path | None = None,
     host: str = "127.0.0.1",
     port: int = 8787,
+    platform: str | None = None,
+    command_runner: CommandRunnerFn | None = None,
+    linux_backend: str | None = None,
 ) -> Path:
-    """Create the windowless Windows Startup launcher script."""
-    target_dir = startup_dir or default_startup_dir()
+    """Create (and register where applicable) the OS-appropriate login auto-start launcher."""
+    plat = _normalize_platform(platform)
+    should_register = startup_dir is None or command_runner is not None
+    runner = command_runner or _default_runner
+
+    if plat == "win32":
+        target_dir = startup_dir or default_startup_dir("win32")
+        target_dir.mkdir(parents=True, exist_ok=True)
+        launcher = target_dir / STARTUP_SCRIPT_NAME
+        exe = resolve_pythonw_executable(python_exe)
+        launcher.write_text(build_startup_vbs(exe, host=host, port=port), encoding="utf-8")
+        return launcher
+
+    exe = python_exe or Path(sys.executable)
+
+    if plat == "darwin":
+        target_dir = startup_dir or default_startup_dir("darwin")
+        target_dir.mkdir(parents=True, exist_ok=True)
+        launcher = target_dir / LAUNCHD_PLIST_NAME
+        launcher.write_bytes(build_launchd_plist(exe, host=host, port=port))
+        if should_register:
+            domain = f"gui/{os.getuid()}" if hasattr(os, "getuid") else "gui/501"
+            runner(["launchctl", "bootout", domain, str(launcher)])
+            runner(["launchctl", "bootstrap", domain, str(launcher)])
+        return launcher
+
+    backend = _detect_linux_backend(startup_dir, command_runner, linux_backend=linux_backend)
+    target_dir = startup_dir or default_startup_dir("linux", linux_backend=backend)
     target_dir.mkdir(parents=True, exist_ok=True)
-    launcher = target_dir / STARTUP_SCRIPT_NAME
-    exe = resolve_pythonw_executable(python_exe)
-    launcher.write_text(build_startup_vbs(exe, host=host, port=port), encoding="utf-8")
+    if backend == "systemd":
+        launcher = target_dir / SYSTEMD_UNIT_NAME
+        launcher.write_text(build_systemd_unit(exe, host=host, port=port), encoding="utf-8")
+        if should_register:
+            runner(["systemctl", "--user", "daemon-reload"])
+            runner(["systemctl", "--user", "enable", "--now", SYSTEMD_UNIT_NAME])
+        return launcher
+
+    launcher = target_dir / XDG_DESKTOP_NAME
+    launcher.write_text(build_xdg_desktop(exe, host=host, port=port), encoding="utf-8")
     return launcher
 
 
-def disable_autostart(startup_dir: Path | None = None) -> bool:
-    """Remove the Windows Startup launcher script if present."""
-    target_dir = startup_dir or default_startup_dir()
-    launcher = target_dir / STARTUP_SCRIPT_NAME
-    if launcher.exists():
+def disable_autostart(
+    startup_dir: Path | None = None,
+    platform: str | None = None,
+    command_runner: CommandRunnerFn | None = None,
+    linux_backend: str | None = None,
+) -> bool:
+    """Remove (and unregister where applicable) the OS auto-start launcher if present."""
+    plat = _normalize_platform(platform)
+    should_unregister = startup_dir is None or command_runner is not None
+    runner = command_runner or _default_runner
+
+    if plat == "win32":
+        launcher = (startup_dir or default_startup_dir("win32")) / STARTUP_SCRIPT_NAME
+        if launcher.exists():
+            launcher.unlink()
+            return True
+        return False
+
+    if plat == "darwin":
+        launcher = (startup_dir or default_startup_dir("darwin")) / LAUNCHD_PLIST_NAME
+        if not launcher.exists():
+            return False
+        if should_unregister:
+            domain = f"gui/{os.getuid()}" if hasattr(os, "getuid") else "gui/501"
+            runner(["launchctl", "bootout", domain, str(launcher)])
         launcher.unlink()
         return True
-    return False
+
+    removed = False
+    systemd_launcher = (startup_dir or default_startup_dir("linux", "systemd")) / SYSTEMD_UNIT_NAME
+    if linux_backend != "xdg" and systemd_launcher.exists():
+        if should_unregister:
+            runner(["systemctl", "--user", "disable", "--now", SYSTEMD_UNIT_NAME])
+        systemd_launcher.unlink()
+        if should_unregister:
+            runner(["systemctl", "--user", "daemon-reload"])
+        removed = True
+
+    xdg_launcher = (startup_dir or default_startup_dir("linux", "xdg")) / XDG_DESKTOP_NAME
+    if linux_backend != "systemd" and xdg_launcher.exists():
+        xdg_launcher.unlink()
+        removed = True
+    return removed
 
 
-def get_autostart_status(startup_dir: Path | None = None) -> dict[str, object]:
-    """Return whether Windows Startup autostart is enabled and its launcher path."""
-    target_dir = startup_dir or default_startup_dir()
-    launcher = target_dir / STARTUP_SCRIPT_NAME
+def get_autostart_status(
+    startup_dir: Path | None = None,
+    platform: str | None = None,
+    linux_backend: str | None = None,
+) -> dict[str, object]:
+    """Return whether OS login autostart is enabled, its backend, and launcher path."""
+    plat = _normalize_platform(platform)
+    if plat == "win32":
+        launcher = (startup_dir or default_startup_dir("win32")) / STARTUP_SCRIPT_NAME
+        return {
+            "enabled": launcher.exists(),
+            "launcher_path": str(launcher),
+            "platform": "win32",
+            "backend": "windows-startup-vbs",
+        }
+    if plat == "darwin":
+        launcher = (startup_dir or default_startup_dir("darwin")) / LAUNCHD_PLIST_NAME
+        return {
+            "enabled": launcher.exists(),
+            "launcher_path": str(launcher),
+            "platform": "darwin",
+            "backend": "macos-launchd",
+        }
+
+    systemd_launcher = (startup_dir or default_startup_dir("linux", "systemd")) / SYSTEMD_UNIT_NAME
+    xdg_launcher = (startup_dir or default_startup_dir("linux", "xdg")) / XDG_DESKTOP_NAME
+    if linux_backend == "xdg" or (linux_backend is None and not systemd_launcher.exists() and xdg_launcher.exists()):
+        return {
+            "enabled": xdg_launcher.exists(),
+            "launcher_path": str(xdg_launcher),
+            "platform": "linux",
+            "backend": "linux-xdg-autostart",
+        }
     return {
-        "enabled": launcher.exists(),
-        "launcher_path": str(launcher),
+        "enabled": systemd_launcher.exists(),
+        "launcher_path": str(systemd_launcher),
+        "platform": "linux",
+        "backend": "linux-systemd-user",
     }

@@ -4,6 +4,11 @@
 
 # English
 
+## [v0.10.0] - 2026-12-27
+
+### Added
+- Cross-platform login auto-start (`k87-rgb autostart enable|disable|status`) supporting Windows Startup (`.vbs`), macOS LaunchAgent (`~/Library/LaunchAgents/net.gaskb.k87-rgb.plist`), and Linux (`systemd --user` unit with XDG `.desktop` fallback).
+
 ## [v0.9.0] - 2026-12-27
 
 ### Added
@@ -97,6 +102,11 @@
 ---
 
 # Italiano
+
+## [v0.10.0] - 2026-12-27
+
+### Novità
+- Gestione avvio automatico cross-platform (`k87-rgb autostart enable|disable|status`) con supporto a Windows Startup (`.vbs`), macOS LaunchAgent (`~/Library/LaunchAgents/net.gaskb.k87-rgb.plist`) e Linux (`systemd --user` con fallback XDG `.desktop`).
 
 ## [v0.9.0] - 2026-12-27
 

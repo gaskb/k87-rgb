@@ -171,12 +171,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     auto_cmd = subparsers.add_parser(
         "autostart",
-        help="Manage silent Windows Startup launch for K87 RGB Studio.",
+        help="Manage background login auto-start (Windows Startup, macOS LaunchAgent, Linux systemd/XDG).",
     )
     auto_cmd.add_argument(
         "action",
         choices=("enable", "disable", "status"),
-        help="Enable, disable, or inspect Windows Startup launcher.",
+        help="Enable, disable, or inspect login auto-start launcher.",
     )
     auto_cmd.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1).")
     auto_cmd.add_argument("--port", type=int, default=8787, help="Bind port (default: 8787).")
@@ -369,15 +369,16 @@ def _handle_autostart(args: argparse.Namespace) -> int:
 
     if args.action == "enable":
         launcher = enable_autostart(host=args.host, port=args.port)
-        print(f"Windows autostart enabled: {launcher}")
+        st = get_autostart_status()
+        print(f"Autostart enabled ({st['backend']}): {launcher}")
         return 0
     if args.action == "disable":
         removed = disable_autostart()
-        print("Windows autostart disabled." if removed else "Windows autostart was not enabled.")
+        print("Autostart disabled." if removed else "Autostart was not enabled.")
         return 0
     st = get_autostart_status()
     state_label = "ENABLED" if st["enabled"] else "DISABLED"
-    print(f"Windows autostart: {state_label} ({st['launcher_path']})")
+    print(f"Autostart ({st['backend']}): {state_label} ({st['launcher_path']})")
     return 0
 
 
