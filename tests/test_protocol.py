@@ -210,3 +210,23 @@ def test_find_vendor_endpoint_auto_detects_wired_50c2() -> None:
         ]
 
     assert find_vendor_endpoint_path(enumerator=wired_only_enum) == "DevSrvsID:4296615642"
+
+
+def test_find_vendor_endpoint_errors_when_missing_or_wrong_interface() -> None:
+    def std_only_enum(_v: int, _p: int) -> list[dict[str, object]]:
+        return [
+            {
+                "vendor_id": 0x320F,
+                "product_id": 0x50C3,
+                "interface_number": 0,
+                "usage_page": 0x0001,
+                "usage": 0x0006,
+                "path": b"/dev/hidraw0",
+            }
+        ]
+
+    with pytest.raises(EVisionProtocolError, match="No vendor-defined HID endpoint"):
+        find_vendor_endpoint_path(enumerator=std_only_enum)
+
+    with pytest.raises(EVisionProtocolError, match="interface 3"):
+        find_vendor_endpoint_path(interface_number=3, enumerator=std_only_enum)

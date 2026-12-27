@@ -6,6 +6,8 @@ import plistlib
 from collections.abc import Sequence
 from pathlib import Path
 
+import pytest
+
 from k87_rgb.autostart import (
     LAUNCHD_LABEL,
     LAUNCHD_PLIST_NAME,
@@ -13,6 +15,7 @@ from k87_rgb.autostart import (
     SYSTEMD_UNIT_NAME,
     XDG_DESKTOP_NAME,
     build_startup_vbs,
+    default_startup_dir,
     disable_autostart,
     enable_autostart,
     get_autostart_status,
@@ -118,3 +121,16 @@ def test_linux_systemd_and_xdg_fallback_autostart(tmp_path: Path) -> None:
     assert "[Desktop Entry]" in desktop.read_text(encoding="utf-8")
     assert get_autostart_status(startup_dir=xdg_dir, platform="linux")["backend"] == "linux-xdg-autostart"
     assert disable_autostart(startup_dir=xdg_dir, platform="linux") is True
+
+
+def test_default_startup_dir_per_platform(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("APPDATA", str(tmp_path / "roaming"))
+    assert default_startup_dir("win32").name == "Startup"
+    assert default_startup_dir("darwin").name == "LaunchAgents"
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg_cfg"))
+    assert default_startup_dir("linux", "systemd") == tmp_path / "xdg_cfg" / "systemd" / "user"
+    assert default_startup_dir("linux", "xdg") == tmp_path / "xdg_cfg" / "autostart"
+
+    with pytest.raises(RuntimeError, match="Unsupported platform"):
+        default_startup_dir("freebsd")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -97,3 +98,57 @@ def test_cli_udev_rules_output(capsys: pytest.CaptureFixture[str]) -> None:
     assert 'ATTRS{idVendor}=="1234"' in raw_out
     assert 'ATTRS{idProduct}=="abcd"' in raw_out
     assert "sudo udevadm" not in raw_out
+
+
+def test_cli_error_exit_codes_for_invalid_color_pid_and_missing_device(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["inspect", "--pid", "ZZZZ"], enumerator=_mock_enumerator) == 2
+    assert "Invalid hexadecimal PID" in capsys.readouterr().err
+
+    assert main(["probe"], enumerator=lambda _v, _p: []) == 1
+    assert "No vendor-defined HID endpoint" in capsys.readouterr().err
+
+    class _NoopTransport:
+        def write(self, data: bytes) -> int:
+            return len(data)
+
+        def read(self, max_length: int, timeout_ms: int) -> bytes:
+            return bytes(max_length)
+
+        def close(self) -> None:
+            pass
+
+    assert (
+        main(
+            ["set-color", "NOT_A_COLOR"],
+            enumerator=_mock_enumerator,
+            transport_factory=lambda _p: _NoopTransport(),
+        )
+        == 2
+    )
+    assert "Expected 6-digit hex color" in capsys.readouterr().err
+
+
+def test_cli_autostart_command_dispatch(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    import k87_rgb.autostart as autostart_mod
+
+    fake_path = tmp_path / "net.gaskb.k87-rgb.plist"
+    monkeypatch.setattr(autostart_mod, "enable_autostart", lambda **_kw: fake_path)
+    monkeypatch.setattr(autostart_mod, "disable_autostart", lambda **_kw: True)
+    monkeypatch.setattr(
+        autostart_mod,
+        "get_autostart_status",
+        lambda **_kw: {"enabled": True, "launcher_path": str(fake_path), "backend": "macos-launchd"},
+    )
+
+    assert main(["autostart", "enable"]) == 0
+    assert "macos-launchd" in capsys.readouterr().out
+    assert main(["autostart", "status"]) == 0
+    assert "ENABLED" in capsys.readouterr().out
+    assert main(["autostart", "disable"]) == 0
+    assert "Autostart disabled." in capsys.readouterr().out
