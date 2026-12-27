@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import ctypes
 import logging
+import sys
 from collections.abc import Callable
 from typing import Any
 
@@ -11,6 +13,23 @@ from k87_rgb.devices import HidEndpointInfo
 logger = logging.getLogger(__name__)
 
 EnumeratorFn = Callable[[int, int], list[dict[str, Any]]]
+
+
+def configure_hidapi_for_platform(hid_module: Any) -> None:
+    """Disable macOS exclusive HID seizing so shared keyboard/vendor interfaces can open."""
+    if sys.platform != "darwin":
+        return
+    try:
+        lib_path = getattr(hid_module, "__file__", None)
+        if not lib_path:
+            return
+        lib = ctypes.CDLL(lib_path)
+        fn = getattr(lib, "hid_darwin_set_open_exclusive", None)
+        if fn is not None:
+            fn.argtypes = [ctypes.c_int]
+            fn(0)
+    except Exception as exc:  # pragma: no cover - platform-specific best effort
+        logger.debug("Could not call hid_darwin_set_open_exclusive(0): %s", exc)
 
 
 class HidInspectionError(RuntimeError):

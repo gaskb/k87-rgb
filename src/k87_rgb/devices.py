@@ -17,14 +17,23 @@ class DeviceProfile:
     product_id: int
     controller: str
     key_count: int
+    product_ids: tuple[int, ...] = ()
 
+    @property
+    def all_product_ids(self) -> tuple[int, ...]:
+        return self.product_ids or (self.product_id,)
+
+
+K87_WIRELESS_PID = 0x50C3
+K87_WIRED_PID = 0x50C2
 
 K87_PROFILE = DeviceProfile(
     name="Ziyoulang K87 RGB Tri-Mode",
     vendor_id=0x320F,
-    product_id=0x50C3,
+    product_id=K87_WIRELESS_PID,
     controller="EVision / Sonix",
     key_count=87,
+    product_ids=(K87_WIRELESS_PID, K87_WIRED_PID),
 )
 
 
@@ -77,15 +86,25 @@ def parse_hex_id(value: str, label: str = "ID") -> int:
 
 def format_udev_rules(
     vendor_id: int = K87_PROFILE.vendor_id,
-    product_id: int = K87_PROFILE.product_id,
+    product_id: int | None = None,
 ) -> str:
-    """Return Linux udev rules granting non-root HID access to the target VID/PID."""
+    """Return Linux udev rules granting non-root HID access to the target VID/PID(s)."""
     vid = f"{vendor_id:04x}"
-    pid = f"{product_id:04x}"
-    return (
-        f"# Ziyoulang K87 RGB Tri-Mode (EVision / Sonix {vid.upper()}:{pid.upper()})\n"
-        f'KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{{idVendor}}=="{vid}", '
-        f'ATTRS{{idProduct}}=="{pid}", MODE="0660", TAG+="uaccess"\n'
-        f'SUBSYSTEM=="usb", ATTRS{{idVendor}}=="{vid}", '
-        f'ATTRS{{idProduct}}=="{pid}", MODE="0660", TAG+="uaccess"\n'
+    pids = (
+        (product_id,)
+        if product_id is not None
+        else (K87_PROFILE.all_product_ids if vendor_id == K87_PROFILE.vendor_id else (K87_PROFILE.product_id,))
     )
+    pid_labels = "/".join(f"{p:04X}" for p in pids)
+    lines = [f"# Ziyoulang K87 RGB Tri-Mode (EVision / Sonix {vid.upper()}:{pid_labels})"]
+    for pid_val in pids:
+        pid = f"{pid_val:04x}"
+        lines.append(
+            f'KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{{idVendor}}=="{vid}", '
+            f'ATTRS{{idProduct}}=="{pid}", MODE="0660", TAG+="uaccess"'
+        )
+        lines.append(
+            f'SUBSYSTEM=="usb", ATTRS{{idVendor}}=="{vid}", '
+            f'ATTRS{{idProduct}}=="{pid}", MODE="0660", TAG+="uaccess"'
+        )
+    return "\n".join(lines) + "\n"

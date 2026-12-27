@@ -8,7 +8,12 @@ from dataclasses import asdict, dataclass
 from typing import Any, Protocol
 
 from k87_rgb.devices import K87_PROFILE
-from k87_rgb.hid_inspector import EnumeratorFn, HidInspectionError, enumerate_endpoints
+from k87_rgb.hid_inspector import (
+    EnumeratorFn,
+    HidInspectionError,
+    configure_hidapi_for_platform,
+    enumerate_endpoints,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +79,7 @@ class HidapiTransport:
                 "The 'hidapi' package is not installed. Run: pip install -e ."
             ) from exc
 
+        configure_hidapi_for_platform(hid)
         self._path = path
         self._dev = hid.device()
         try:
@@ -398,20 +404,30 @@ class EVisionClient:
 
 def find_vendor_endpoint_path(
     vendor_id: int = K87_PROFILE.vendor_id,
-    product_id: int = K87_PROFILE.product_id,
+    product_id: int | None = None,
     interface_number: int | None = None,
     path_override: str | None = None,
     enumerator: EnumeratorFn | None = None,
 ) -> str:
-    """Locate the vendor HID endpoint path, with explicit overrides and Linux IF fallback."""
+    """Locate the vendor HID endpoint path, auto-detecting K87 wired/wireless PIDs when omitted."""
     if path_override and path_override.strip():
         return path_override.strip()
 
-    try:
-        endpoints = enumerate_endpoints(vendor_id, product_id, enumerator=enumerator)
-    except HidInspectionError as exc:
-        raise EVisionProtocolError(str(exc)) from exc
+    candidate_pids = (
+        (product_id,)
+        if product_id is not None
+        else (K87_PROFILE.all_product_ids if vendor_id == K87_PROFILE.vendor_id else (K87_PROFILE.product_id,))
+    )
+    endpoints = []
+    for pid in candidate_pids:
+        try:
+            endpoints = enumerate_endpoints(vendor_id, pid, enumerator=enumerator)
+        except HidInspectionError as exc:
+            raise EVisionProtocolError(str(exc)) from exc
+        if endpoints:
+            break
 
+    pid_desc = "/".join(f"{p:04X}" for p in candidate_pids)
     if interface_number is not None:
         matches = [ep for ep in endpoints if ep.interface_number == interface_number]
         vendor_matches = [ep for ep in matches if ep.is_vendor_defined]
@@ -419,7 +435,7 @@ def find_vendor_endpoint_path(
         if chosen is not None:
             return chosen.path
         raise EVisionProtocolError(
-            f"No HID endpoint found on interface {interface_number} for {vendor_id:04X}:{product_id:04X}."
+            f"No HID endpoint found on interface {interface_number} for {vendor_id:04X}:{pid_desc}."
         )
 
     for ep in endpoints:
@@ -439,7 +455,7 @@ def find_vendor_endpoint_path(
 
     raise EVisionProtocolError(
         f"No vendor-defined HID endpoint (UsagePage >= 0xFF00) found for "
-        f"{vendor_id:04X}:{product_id:04X}. Try 'k87-rgb inspect' and pass --interface or --path."
+        f"{vendor_id:04X}:{pid_desc}. Try 'k87-rgb inspect' and pass --interface or --path."
     )
 
 

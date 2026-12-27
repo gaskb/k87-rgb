@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from k87_rgb.hid_inspector import HidInspectionError
+from k87_rgb.hid_inspector import HidInspectionError, configure_hidapi_for_platform
 
 logger = logging.getLogger(__name__)
 
@@ -172,6 +172,7 @@ def _default_descriptor_reader(path: str) -> bytes:
             "The 'hidapi' package is not installed. Run: pip install -e ."
         ) from exc
 
+    configure_hidapi_for_platform(hid)
     dev = hid.device()
     try:
         dev.open_path(path.encode("utf-8"))

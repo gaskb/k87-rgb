@@ -55,8 +55,8 @@ def _add_device_args(
     )
     subparser.add_argument(
         "--pid",
-        default=f"{K87_PROFILE.product_id:04X}",
-        help=f"USB Product ID in hex (default: {K87_PROFILE.product_id:04X}).",
+        default=None,
+        help="USB Product ID in hex (default: auto-detect 50C3 wireless / 50C2 wired).",
     )
     if with_endpoint_override:
         subparser.add_argument(
@@ -196,7 +196,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _resolve_vendor_path(
     vid: int,
-    pid: int,
+    pid: int | None,
     enumerator: EnumeratorFn | None,
     interface_number: int | None = None,
     path_override: str | None = None,
@@ -250,11 +250,22 @@ def _format_with_descriptors(
 def _handle_inspect(
     args: argparse.Namespace,
     vid: int,
-    pid: int,
+    pid: int | None,
     enumerator: EnumeratorFn | None,
     descriptor_reader: DescriptorReaderFn | None,
 ) -> int:
-    endpoints = enumerate_endpoints(vid, pid, enumerator=enumerator)
+    candidate_pids = (
+        (pid,)
+        if pid is not None
+        else (K87_PROFILE.all_product_ids if vid == K87_PROFILE.vendor_id else (K87_PROFILE.product_id,))
+    )
+    endpoints: list[HidEndpointInfo] = []
+    matched_pid = candidate_pids[0]
+    for cand_pid in candidate_pids:
+        endpoints = enumerate_endpoints(vid, cand_pid, enumerator=enumerator)
+        if endpoints:
+            matched_pid = cand_pid
+            break
     if args.vendor_only:
         endpoints = [ep for ep in endpoints if ep.is_vendor_defined]
 
@@ -277,7 +288,7 @@ def _handle_inspect(
             json.dumps(
                 {
                     "vendor_id": f"0x{vid:04X}",
-                    "product_id": f"0x{pid:04X}",
+                    "product_id": f"0x{matched_pid:04X}",
                     "count": len(endpoints),
                     "vendor_defined_count": sum(1 for ep in endpoints if ep.is_vendor_defined),
                     "endpoints": serialized,
@@ -286,14 +297,14 @@ def _handle_inspect(
             )
         )
     else:
-        print(_format_with_descriptors(endpoints, vid, pid, descriptors))
+        print(_format_with_descriptors(endpoints, vid, matched_pid, descriptors))
     return 0
 
 
 def _handle_evision_command(
     args: argparse.Namespace,
     vid: int,
-    pid: int,
+    pid: int | None,
     enumerator: EnumeratorFn | None,
     transport_factory: TransportFactoryFn | None,
 ) -> int:
@@ -346,7 +357,7 @@ def _handle_evision_command(
     return 2
 
 
-def _handle_ui(args: argparse.Namespace, vid: int, pid: int) -> int:
+def _handle_ui(args: argparse.Namespace, vid: int, pid: int | None) -> int:
     import threading
     import webbrowser
 
@@ -413,7 +424,7 @@ def main(
 
     try:
         vid = parse_hex_id(args.vid, label="VID")
-        pid = parse_hex_id(args.pid, label="PID")
+        pid = parse_hex_id(args.pid, label="PID") if args.pid is not None else None
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2

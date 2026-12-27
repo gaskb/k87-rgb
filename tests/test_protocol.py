@@ -188,3 +188,25 @@ def test_cli_probe_with_explicit_path_override(capsys: pytest.CaptureFixture[str
     assert exit_code == 0
     assert opened == ["/dev/hidraw4"]
     assert json.loads(capsys.readouterr().out)["endpoint_path"] == "/dev/hidraw4"
+
+
+def test_find_vendor_endpoint_auto_detects_wired_50c2() -> None:
+    def wired_only_enum(_v: int, pid: int) -> list[dict[str, object]]:
+        if pid != 0x50C2:
+            return []
+        return [
+            {
+                "vendor_id": 0x320F,
+                "product_id": 0x50C2,
+                "interface_number": 1,
+                "usage_page": 0xFF1C,
+                "usage": 0x0092,
+                "path": b"DevSrvsID:4296615642",
+                "manufacturer_string": "Telink",
+                "product_string": "USB Gaming Keyboard",
+                "serial_number": "",
+                "release_number": 0x0103,
+            }
+        ]
+
+    assert find_vendor_endpoint_path(enumerator=wired_only_enum) == "DevSrvsID:4296615642"

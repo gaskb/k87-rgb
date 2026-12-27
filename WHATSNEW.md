@@ -4,6 +4,14 @@
 
 # English
 
+## [v0.12.0] - 2026-12-27
+
+### Added
+- Automatic dual-PID detection for Ziyoulang K87 RGB Tri-Mode: `320F:50C3` (2.4 GHz wireless dongle) and `320F:50C2` (USB-C wired), including both PIDs in Linux `udev` rules.
+
+### Fixed
+- Disabled macOS exclusive HID seizing (`hid_darwin_set_open_exclusive(0)`) before `open_path()` so macOS IOKit can open the shared `IF=1` keyboard/vendor endpoint (`320F:50C2` / `320F:50C3`) cleanly without `open failed`.
+
 ## [v0.11.0] - 2026-12-27
 
 ### Added
@@ -107,6 +115,14 @@
 ---
 
 # Italiano
+
+## [v0.12.0] - 2026-12-27
+
+### Novità
+- Auto-rilevamento dual-PID per Ziyoulang K87 RGB Tri-Mode: `320F:50C3` (dongle wireless 2.4 GHz) e `320F:50C2` (cablata USB-C), inclusi entrambi nelle regole `udev` Linux.
+
+### Correzioni
+- Disabilitato il seizing esclusivo HID su macOS (`hid_darwin_set_open_exclusive(0)`) prima di `open_path()`, permettendo a macOS IOKit di aprire l'interfaccia condivisa `IF=1` (`320F:50C2` / `320F:50C3`) senza errore `open failed`.
 
 ## [v0.11.0] - 2026-12-27
 

@@ -1,5 +1,7 @@
-# Ziyoulang K87 RGB Tri-Mode (EVision / Sonix 320F:50C3)
+# Ziyoulang K87 RGB Tri-Mode (EVision / Sonix 320F:50C3 wireless, 320F:50C2 USB-C wired)
 # Install to /etc/udev/rules.d/99-k87-rgb.rules, then run:
 #   sudo udevadm control --reload-rules && sudo udevadm trigger
 KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="320f", ATTRS{idProduct}=="50c3", MODE="0660", TAG+="uaccess"
 SUBSYSTEM=="usb", ATTRS{idVendor}=="320f", ATTRS{idProduct}=="50c3", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="320f", ATTRS{idProduct}=="50c2", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="320f", ATTRS{idProduct}=="50c2", MODE="0660", TAG+="uaccess"

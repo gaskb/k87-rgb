@@ -39,10 +39,10 @@ class KeyboardService:
     def __init__(
         self,
         vendor_id: int = K87_PROFILE.vendor_id,
-        product_id: int = K87_PROFILE.product_id,
+        product_id: int | None = None,
         config_dir: Path | None = None,
         transport_factory: Callable[[str], HidTransport] | None = None,
-        endpoint_resolver: Callable[[int, int], str] | None = None,
+        endpoint_resolver: Callable[[int, int | None], str] | None = None,
         keepalive_interval: float = KEEPALIVE_INTERVAL_SEC,
     ) -> None:
         self._vid = vendor_id
@@ -125,6 +125,11 @@ class KeyboardService:
         with self._lock:
             self._disconnect_locked()
 
+    def _pid_label(self) -> str:
+        if self._pid is not None:
+            return f"0x{self._pid:04X}"
+        return "/".join(f"0x{p:04X}" for p in K87_PROFILE.all_product_ids)
+
     def get_status(self) -> dict[str, Any]:
         """Return live device connectivity, protocol info, and versions."""
         with self._lock:
@@ -135,7 +140,7 @@ class KeyboardService:
                     "connected": True,
                     "device_name": K87_PROFILE.name,
                     "vendor_id": f"0x{self._vid:04X}",
-                    "product_id": f"0x{self._pid:04X}",
+                    "product_id": self._pid_label(),
                     "endpoint_path": client.endpoint_path,
                     "evision_v2": probe.evision_v2_detected,
                     "map_size": probe.map_size or self._map_size,
@@ -150,7 +155,7 @@ class KeyboardService:
                     "error": str(exc),
                     "device_name": K87_PROFILE.name,
                     "vendor_id": f"0x{self._vid:04X}",
-                    "product_id": f"0x{self._pid:04X}",
+                    "product_id": self._pid_label(),
                     "direct_active": False,
                     "ui_version": __version__,
                     "api_version": __version__,
