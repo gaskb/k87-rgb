@@ -4,6 +4,14 @@
 
 # English
 
+## [v0.13.0] - 2026-12-27
+
+### Added
+- Restored the **"Save to Keyboard (Flash)"** button in the Per-Key Web UI (`POST /api/rgb/custom`) so custom per-key RGB layouts persist directly in onboard keyboard flash memory without running any background software.
+
+### Fixed
+- Corrected `EVisionMode.CUSTOM` from `0x14` to hardware-verified `0x13` for Ziyoulang K87 (`320F:50C2` / `320F:50C3`), which activates onboard `CMD 0x0B` Slot 0 per-key flash storage.
+
 ## [v0.12.0] - 2026-12-27
 
 ### Added
@@ -115,6 +123,14 @@
 ---
 
 # Italiano
+
+## [v0.13.0] - 2026-12-27
+
+### Novità
+- Ripristinato il pulsante **"Salva su Tastiera (Flash)"** nella Web UI Per-Key (`POST /api/rgb/custom`) per salvare gli schemi RGB per-key direttamente nella memoria flash della tastiera senza bisogno di software in background.
+
+### Correzioni
+- Corretto `EVisionMode.CUSTOM` da `0x14` al valore verificato su hardware `0x13` per Ziyoulang K87 (`320F:50C2` / `320F:50C3`), che attiva lo Slot 0 per-key scritto in flash con `CMD 0x0B`.
 
 ## [v0.12.0] - 2026-12-27
 

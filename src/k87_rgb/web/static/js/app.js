@@ -232,6 +232,23 @@
       showToast("Frame RGB inviato in RAM (refresh continuo attivo)");
     });
 
+    $("saveCustomBtn").addEventListener("click", async () => {
+      try {
+        await api("/api/rgb/custom", {
+          method: "POST",
+          body: JSON.stringify({
+            led_colors: state.colorsByLed,
+            background: "#000000",
+            colorset: 0,
+            brightness: Number($("hwBrightness").value) || 4,
+          }),
+        });
+        showToast("Schema Per-Key salvato nella flash della tastiera!");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
     const resetAction = async () => {
       try {
         await api("/api/rgb/reset", { method: "POST" });

@@ -65,7 +65,7 @@ class EVisionMode(IntEnum):
     VISOR = 0x10
     SURMOUNT = 0x11
     RAINBOW_WAVE_CIRCLE = 0x12
-    CUSTOM = 0x14
+    CUSTOM = 0x13  # Verified on Ziyoulang K87 (reads onboard CMD 0x0B Slot 0 flash)
 
 
 @dataclass(frozen=True, slots=True)

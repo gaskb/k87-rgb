@@ -13,6 +13,7 @@ from k87_rgb.protocol import (
     CMD_V2_END_DYNAMIC_COLORS,
     CMD_V2_SEND_DYNAMIC_COLORS,
     CMD_WRITE_CONFIG,
+    CMD_WRITE_CUSTOM_COLORS,
     EVisionClient,
     build_packet,
 )
@@ -127,6 +128,23 @@ def test_set_hardware_mode_wraps_in_begin_and_end_configure() -> None:
     assert write_pkt[4] == 48
     assert write_pkt[8 + 1] == int(EVisionMode.STATIC)
     assert write_pkt[8 + 6 : 8 + 9] == b"\x00\xff\x00"
+
+
+def test_set_custom_colors_writes_24_byte_chunks_and_activates_mode_0x13() -> None:
+    transport = _EchoTransport(map_size=128)
+    with EVisionClient(transport) as client:
+        ctrl = EVisionRGBController(client, map_size=128)
+        slots = ctrl.set_custom_colors({0: RGBColor(255, 0, 0)}, colorset=0, brightness=4)
+
+    assert slots == 128
+    custom_pkts = [pkt for pkt in transport.written if pkt[3] == CMD_WRITE_CUSTOM_COLORS]
+    assert len(custom_pkts) == 16
+    assert all(pkt[4] == 24 for pkt in custom_pkts)
+    assert custom_pkts[0][8:11] == b"\xff\x00\x00"
+
+    write_cfg = next(pkt for pkt in transport.written if pkt[3] == CMD_WRITE_CONFIG)
+    assert write_cfg[8 + 1] == 0x13
+    assert EVisionMode.CUSTOM == 0x13
 
 
 def test_cli_set_color_and_reset_direct(capsys: pytest.CaptureFixture[str]) -> None:
