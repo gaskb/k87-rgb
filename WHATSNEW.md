@@ -4,6 +4,11 @@
 
 # English
 
+## [v0.11.0] - 2026-12-27
+
+### Added
+- Ready-to-use Linux udev rules (`contrib/linux/99-k87-rgb.rules`) and `k87-rgb udev-rules [--raw]` CLI helper for non-root HID access.
+
 ## [v0.10.0] - 2026-12-27
 
 ### Added
@@ -102,6 +107,11 @@
 ---
 
 # Italiano
+
+## [v0.11.0] - 2026-12-27
+
+### Novità
+- Regole udev Linux pronte all'uso (`contrib/linux/99-k87-rgb.rules`) e comando CLI helper `k87-rgb udev-rules [--raw]` per l'accesso HID senza privilegi root.
 
 ## [v0.10.0] - 2026-12-27
 

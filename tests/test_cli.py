@@ -81,3 +81,19 @@ def test_cli_inspect_descriptors_handles_endpoint_error(capsys: pytest.CaptureFi
     )
     assert exit_code == 0
     assert "Descriptor Error: permission denied" in capsys.readouterr().out
+
+
+def test_cli_udev_rules_output(capsys: pytest.CaptureFixture[str]) -> None:
+    exit_code = main(["udev-rules"])
+    assert exit_code == 0
+    out = capsys.readouterr().out
+    assert 'ATTRS{idVendor}=="320f"' in out
+    assert 'ATTRS{idProduct}=="50c3"' in out
+    assert "sudo udevadm control --reload-rules" in out
+
+    exit_code_raw = main(["udev-rules", "--raw", "--vid", "1234", "--pid", "ABCD"])
+    assert exit_code_raw == 0
+    raw_out = capsys.readouterr().out
+    assert 'ATTRS{idVendor}=="1234"' in raw_out
+    assert 'ATTRS{idProduct}=="abcd"' in raw_out
+    assert "sudo udevadm" not in raw_out

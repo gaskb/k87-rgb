@@ -73,3 +73,19 @@ def parse_hex_id(value: str, label: str = "ID") -> int:
     if not (0x0000 <= parsed <= 0xFFFF):
         raise ValueError(f"{label} out of 16-bit range (0x0000-0xFFFF): {value!r}")
     return parsed
+
+
+def format_udev_rules(
+    vendor_id: int = K87_PROFILE.vendor_id,
+    product_id: int = K87_PROFILE.product_id,
+) -> str:
+    """Return Linux udev rules granting non-root HID access to the target VID/PID."""
+    vid = f"{vendor_id:04x}"
+    pid = f"{product_id:04x}"
+    return (
+        f"# Ziyoulang K87 RGB Tri-Mode (EVision / Sonix {vid.upper()}:{pid.upper()})\n"
+        f'KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{{idVendor}}=="{vid}", '
+        f'ATTRS{{idProduct}}=="{pid}", MODE="0660", TAG+="uaccess"\n'
+        f'SUBSYSTEM=="usb", ATTRS{{idVendor}}=="{vid}", '
+        f'ATTRS{{idProduct}}=="{pid}", MODE="0660", TAG+="uaccess"\n'
+    )

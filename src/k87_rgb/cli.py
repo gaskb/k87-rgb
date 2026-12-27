@@ -10,7 +10,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 from k87_rgb import __version__
-from k87_rgb.devices import HidEndpointInfo, K87_PROFILE, parse_hex_id
+from k87_rgb.devices import HidEndpointInfo, K87_PROFILE, format_udev_rules, parse_hex_id
 from k87_rgb.hid_descriptor import (
     DescriptorReaderFn,
     HidDescriptorSummary,
@@ -180,6 +180,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     auto_cmd.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1).")
     auto_cmd.add_argument("--port", type=int, default=8787, help="Bind port (default: 8787).")
+
+    udev_cmd = subparsers.add_parser(
+        "udev-rules",
+        help="Print Linux udev rules and install instructions for non-root HID access.",
+    )
+    _add_device_args(udev_cmd, with_timeout=False, with_endpoint_override=False)
+    udev_cmd.add_argument(
+        "--raw",
+        action="store_true",
+        help="Print only the raw udev rules (ideal for piping to sudo tee).",
+    )
     return parser
 
 
@@ -410,6 +421,16 @@ def main(
     try:
         if args.command == "inspect":
             return _handle_inspect(args, vid, pid, enumerator, descriptor_reader)
+        if args.command == "udev-rules":
+            rules = format_udev_rules(vid, pid)
+            if args.raw:
+                print(rules, end="")
+            else:
+                print(rules)
+                print("# Install on Linux:")
+                print("k87-rgb udev-rules --raw | sudo tee /etc/udev/rules.d/99-k87-rgb.rules >/dev/null")
+                print("sudo udevadm control --reload-rules && sudo udevadm trigger")
+            return 0
         if args.command == "ui":
             return _handle_ui(args, vid, pid)
         return _handle_evision_command(args, vid, pid, enumerator, transport_factory)
