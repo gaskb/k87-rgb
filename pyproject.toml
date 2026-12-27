@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "k87-rgb"
-version = "0.13.0"
+version = "0.14.0"
 description = "Cross-platform (Windows, macOS, Linux) RGB lighting controller, HID inspector, and local web UI for Ziyoulang K87 RGB Tri-Mode (EVision/Sonix 320F:50C3 & 320F:50C2)"
 readme = "README.md"
 license = "MIT"

@@ -59,6 +59,20 @@
             <button class="btn btn-outlined" data-fill="clear">Spegni</button>
           </div>
         </div>
+        <div class="color-strip-panel" aria-label="Selettore colore a striscia">
+          <div class="strip-row">
+            <span class="strip-label">Tonalità</span>
+            <div id="hueStrip" class="color-strip hue-strip" role="slider" aria-label="Tonalità colore">
+              <div id="hueThumb" class="strip-thumb"></div>
+            </div>
+          </div>
+          <div class="strip-row">
+            <span class="strip-label">Tono</span>
+            <div id="lightStrip" class="color-strip light-strip" role="slider" aria-label="Luminosità colore">
+              <div id="lightThumb" class="strip-thumb"></div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="card">
@@ -165,6 +179,7 @@
 
   <div id="toast" class="toast" role="status"></div>
 
+  <script src="/static/js/color_strip.js"></script>
   <script src="/static/js/keyboard_ui.js"></script>
   <script src="/static/js/app.js"></script>
 </body>

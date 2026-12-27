@@ -4,6 +4,11 @@
 
 # English
 
+## [v0.14.0] - 2026-12-27
+
+### Added
+- Interactive click-and-drag **Hue & Lightness color strip picker** (`color_strip.js`) in the Per-Key Editor, bidirectionally synchronized with swatches, hex input, and native color picker.
+
 ## [v0.13.0] - 2026-12-27
 
 ### Added
@@ -123,6 +128,11 @@
 ---
 
 # Italiano
+
+## [v0.14.0] - 2026-12-27
+
+### Novità
+- Aggiunto selettore colore interattivo a **striscia continua Tonalità + Tono** (`color_strip.js`, click & drag) nel *Per-Key Editor*, sincronizzato in tempo reale con swatch, campo hex e color picker nativo.
 
 ## [v0.13.0] - 2026-12-27
 

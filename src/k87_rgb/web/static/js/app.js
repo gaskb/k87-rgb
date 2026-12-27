@@ -66,7 +66,9 @@
     });
   }
 
-  function setActiveColor(hex) {
+  let colorStripApi = null;
+
+  function setActiveColor(hex, fromStrip = false) {
     const norm = hex.toUpperCase();
     state.activeColor = norm;
     $("activeColor").value = norm;
@@ -74,6 +76,7 @@
     document.querySelectorAll(".swatch").forEach((s) => {
       s.classList.toggle("active", s.dataset.hex === norm);
     });
+    if (!fromStrip && colorStripApi) colorStripApi.syncFromHex(norm);
   }
 
   function initSwatches() {
@@ -98,6 +101,17 @@
         setActiveColor(val.startsWith("#") ? val : `#${val}`);
       }
     });
+
+    if (window.K87ColorStrip) {
+      colorStripApi = window.K87ColorStrip.init({
+        hueEl: $("hueStrip"),
+        hueThumbEl: $("hueThumb"),
+        lightEl: $("lightStrip"),
+        lightThumbEl: $("lightThumb"),
+        initialHex: state.activeColor,
+        onColorChange: (hex) => setActiveColor(hex, true),
+      });
+    }
   }
 
   function scheduleDirectSend() {
