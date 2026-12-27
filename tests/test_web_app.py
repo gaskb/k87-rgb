@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -218,3 +219,93 @@ def test_protocol_error_disconnects_and_allows_usb_reconnect(tmp_path: Path) -> 
         res_ok = client.post("/api/rgb/direct", json={"led_colors": {"0": "#00FF00"}})
         assert res_ok.status_code == 200
         assert len(created) == 2
+
+
+def test_corrupted_json_files_fall_back_safely(tmp_path: Path) -> None:
+    (tmp_path / "state.json").write_text("{corrupt json", encoding="utf-8")
+    (tmp_path / "presets.json").write_text("not-json", encoding="utf-8")
+    (tmp_path / "keymap.json").write_text("[broken", encoding="utf-8")
+
+    client, _transport = _make_client(tmp_path)
+    with client:
+        assert client.get("/api/state").json() == {}
+        assert client.get("/api/presets").json() == {"presets": {}}
+        assert len(client.get("/api/layout").json()["keys"]) == 87
+
+    # Invalid payload types / bad hex in state.json should not crash restore_saved_state
+    (tmp_path / "state.json").write_text(
+        '{"mode": "direct", "led_colors": {"0": "BADHEX"}}', encoding="utf-8"
+    )
+    transport2 = _MockTransport(map_size=128)
+    service2 = KeyboardService(
+        config_dir=tmp_path,
+        transport_factory=lambda _p: transport2,
+        endpoint_resolver=lambda _v, _p: "\\\\?\\HID#MOCK",
+        keepalive_interval=60.0,
+    )
+    assert service2.restore_saved_state() is False
+    service2.shutdown()
+
+
+def test_all_rgb_endpoints_return_503_on_protocol_error(tmp_path: Path) -> None:
+    class _BrokenTransport(_MockTransport):
+        def write(self, data: bytes) -> int:
+            if data[3] != CMD_READ_CAPABILITIES:
+                return -1
+            return super().write(data)
+
+    service = KeyboardService(
+        config_dir=tmp_path,
+        transport_factory=lambda _p: _BrokenTransport(),
+        endpoint_resolver=lambda _v, _p: "\\\\?\\HID#MOCK",
+        keepalive_interval=60.0,
+    )
+    app = create_app(service=service)
+    with TestClient(app) as client:
+        assert client.post("/api/rgb/direct", json={"led_colors": {"0": "#FF0000"}}).status_code == 503
+        assert client.post("/api/rgb/custom", json={"led_colors": {"0": "#FF0000"}}).status_code == 503
+        assert client.post("/api/rgb/mode", json={"mode": 6}).status_code == 503
+        assert client.post("/api/rgb/test-index", json={"led_index": 0}).status_code == 503
+        assert client.post("/api/rgb/reset").status_code == 503
+
+
+def test_custom_colors_updates_saved_state_and_validation_errors(tmp_path: Path) -> None:
+    client, _transport = _make_client(tmp_path)
+    with client:
+        assert client.post("/api/rgb/direct", json={"led_colors": {"0": "#00A8FF"}}).status_code == 200
+        assert client.post("/api/rgb/custom", json={"led_colors": {"0": "#FF0000"}}).status_code == 200
+        assert client.get("/api/state").json() == {"mode": "hardware"}
+
+        assert client.post("/api/presets", json={"name": "   ", "colors": {}}).status_code == 400
+        assert client.post("/api/keymap", json={"key_id": "NO_SUCH_KEY", "led_index": 0}).status_code == 400
+        assert client.post("/api/keymap", json={"key_id": "ESC", "led_index": 200}).status_code == 400
+
+
+def test_keepalive_and_concurrent_requests_are_thread_safe(tmp_path: Path) -> None:
+    transport = _MockTransport(map_size=128)
+    service = KeyboardService(
+        config_dir=tmp_path,
+        transport_factory=lambda _p: transport,
+        endpoint_resolver=lambda _v, _p: "\\\\?\\HID#MOCK",
+        keepalive_interval=0.02,
+    )
+    errors: list[Exception] = []
+
+    def worker(idx: int) -> None:
+        try:
+            for _ in range(5):
+                service.apply_direct_frame({idx % 10: "#00A8FF"}, persist_state=False)
+                st = service.get_status()
+                assert st["connected"] is True
+        except Exception as exc:  # pragma: no cover - failure capture
+            errors.append(exc)
+
+    try:
+        threads = [threading.Thread(target=worker, args=(i,)) for i in range(4)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=5.0)
+        assert not errors
+    finally:
+        service.shutdown()
