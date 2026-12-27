@@ -83,7 +83,7 @@ def build_parser() -> argparse.ArgumentParser:
     """Construct the CLI argument parser."""
     parser = argparse.ArgumentParser(
         prog="k87-rgb",
-        description="Windows RGB lighting controller and HID inspector for Ziyoulang K87.",
+        description="Cross-platform (Windows/macOS/Linux) RGB lighting controller and HID inspector for Ziyoulang K87.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("-v", "--verbose", action="store_true", help="Enable diagnostic logging.")

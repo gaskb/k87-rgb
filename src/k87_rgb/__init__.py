@@ -1,4 +1,4 @@
-"""k87-rgb: Windows RGB controller and HID inspector for Ziyoulang K87 (320F:50C3)."""
+"""k87-rgb: Cross-platform RGB controller and HID inspector for Ziyoulang K87 (320F:50C3 / 320F:50C2)."""
 
 from importlib.metadata import PackageNotFoundError, version
 

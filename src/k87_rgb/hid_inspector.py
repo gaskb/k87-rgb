@@ -1,4 +1,4 @@
-"""Read-only HID enumeration and diagnostic formatting for Windows."""
+"""Read-only cross-platform HID enumeration and diagnostic formatting."""
 
 from __future__ import annotations
 
